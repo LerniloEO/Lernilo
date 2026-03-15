@@ -20,6 +20,11 @@ app.include_router(lists_router)
 app.include_router(practice_router)
 
 
+@app.get("/")
+def root():
+    return True
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     exc_str = f'{exc}'.replace('\n', ' ').replace('   ', ' ')
