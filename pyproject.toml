@@ -2,16 +2,19 @@
 name = "lernilo"
 version = "0.1.0"
 description = "Add your description here"
-requires-python = ">=3.13,<3.14"
+requires-python = ">=3.13,<3.14"  # Why don't support 3.14 and 3.12?
 dependencies = [
     "bcrypt>=5.0.0",
+    "bidict>=0.23.1",
+    "disvortilo>=0.1.0",
     "fastapi>=0.124.4",
     "fastapi-throttle>=0.1.8",
     "fsrs>=6.3.0",
     "jwt-manager>=0.1.0",
+    "pandas-stubs~=3.0.2",
     "passlib>=1.7.4",
-    "psycopg2>=2.9.11",
-    #    "psycopg2-binary>=2.9.11",
+#    "psycopg2>=2.9.11",
+        "psycopg2-binary>=2.9.11",
     "pydantic[email]>=2.12.3",
     #    "pyjwt>=2.10.1",
     "python-dotenv>=1.2.1",
@@ -20,8 +23,10 @@ dependencies = [
     #    "requests-oauth2client>=1.7.0"
     "sqlmodel>=0.0.27",
     #    "termcolor>=3.2.0",
+    "tqdm>=4.67.3",
     "typer>=0.20.0",
     "uvicorn>=0.38.0",
+    "websockets>=16.0",
 ]
 
 [dependency-groups]
