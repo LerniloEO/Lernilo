@@ -4,7 +4,8 @@
 
 * [x] Complete vocabulary management for both admins and normal users
 * [x] Add logout option
-* [ ] FSRS integration
+* [x] FSRS integration
+* [ ] Add PastLessons
 * [ ] Make all code `async`
 
 ## Users

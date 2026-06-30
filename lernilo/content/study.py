@@ -1,0 +1,71 @@
+from fsrs import Rating
+from sqlmodel import Session, select
+
+from .models import Sentence, CurrentUnit, Unit, Question
+from .polyfsrs import LerniloPolyFSRS
+from ..db import engine
+from ..models import User
+
+
+def introduce_sentences(session: Session, user: User, sentence_ids):
+    sentences = session.exec(select(Sentence).where(Sentence.id.in_(sentence_ids))).all()
+
+    poly_fsrs = LerniloPolyFSRS(user.id, engine)
+    poly_fsrs.register_options(sentences)
+
+
+def introduce_unit(session: Session, user: User, unit: Unit):
+    new_sentences = unit.new_sentences.split(",")
+    introduce_sentences(session, user, new_sentences)
+
+
+def introduce_next_unit(session: Session, user: User):
+    current_unit = session.get(Unit, session.get(CurrentUnit, user.id).unit_id)
+    current_unit_order_id = current_unit.order_id
+
+    next_order_id = current_unit_order_id + 1
+    next_unit = session.exec(select(Unit).where(Unit.order_id == next_order_id)).first()
+    if next_unit is None:
+        print("Course finished")  # TODO: add better handling
+        return
+
+    introduce_unit(session, user, next_unit)
+
+
+def should_introduce_next_unit(session: Session, user: User) -> bool:
+    poly_fsrs = LerniloPolyFSRS(user.id, engine)
+    current_unit_id = session.get(CurrentUnit, user.id).unit_id
+    new_tags = session.get(Unit, current_unit_id).new_tags.split(",")
+
+    min_retrievability = 1
+
+    for tag in new_tags:
+        card = poly_fsrs._get_or_create_card(session, tag)
+        min_retrievability = min(poly_fsrs.scheduler.get_card_retrievability(card), min_retrievability)
+
+    # TODO:
+    #  As of now, the retrievability of a card, which was reviewed for the first time in the last 24 hours, is always 1.
+    #  This means that even cards, the user couldn't remember at the beginning, will result in returning True.
+    #  This is currently fixed by only returning True if the retrievability is less than 1. Since it is not possible to
+    #  start complete a unit the same day it was first created, this is only a temporary solution.
+
+    return 0.9 < min_retrievability < 1.0
+
+
+SENTENCES_PER_LESSON = 10
+
+
+def practice(user: User):
+    poly_fsrs = LerniloPolyFSRS(user.id, engine)
+
+    print("\n".join(map(str, poly_fsrs.get_next_best(n=10))))
+
+    for i, sentence in enumerate(poly_fsrs.get_next_best(n=SENTENCES_PER_LESSON)):
+        question = Question(question=sentence.content, options=["✓", " ", " ", " "], correct=0)
+        answer = yield (i, SENTENCES_PER_LESSON), question
+
+        is_correct = question.is_correct(answer)
+
+        poly_fsrs.poly_review(sentence, Rating.Easy if is_correct else Rating.Again)
+
+        yield is_correct

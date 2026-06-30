@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .admin import router as admin_router
+from .course import router as course_router
 from .login import router as login_router
 from .user import router as user_router
 from .vocabularies import router as vocab_router, lists_router, practice_router
@@ -18,6 +19,7 @@ app.include_router(user_router)
 app.include_router(vocab_router)
 app.include_router(lists_router)
 app.include_router(practice_router)
+app.include_router(course_router)
 
 
 @app.get("/")

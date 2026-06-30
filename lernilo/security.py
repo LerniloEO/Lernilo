@@ -53,11 +53,6 @@ class TokenManager:
                 session.delete(token)
                 session.commit()
 
-        # token = tuple(token for token in self._all_valid_tokens() if token.jti == refresh_token_jti)[0]
-        # with self.session_maker() as session:
-        #     session.delete(token)
-        #     session.commit()
-
     # Create tokens
 
     def create_access_token(self, refresh_token):

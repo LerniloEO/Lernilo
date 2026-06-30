@@ -1,3 +1,4 @@
+# noinspection PyUnusedImports
 from .crud import (
     select_and_count_items,
     list_all_vocabularies,

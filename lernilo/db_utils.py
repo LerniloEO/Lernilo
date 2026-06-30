@@ -2,6 +2,7 @@ from typing import Any
 
 from sqlmodel import Session, select, func, SQLModel
 
+# TODO: This file is only used by vocabs. Why don't move it there?
 
 def select_and_count_items(session: Session, cls, offset: int = 0, limit: int = 100, condition=None):
     count_statement = select(func.count()).select_from(cls)

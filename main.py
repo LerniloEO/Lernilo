@@ -1,23 +1,47 @@
-import argparse
+from pathlib import Path
 
 import uvicorn
-from sqlmodel import SQLModel
+from typer import Argument, Option, Typer
 
-# noinspection PyUnusedImports
-import lernilo.models
-from lernilo.db import engine
+from scripts.count_program_length import DEFAULT_SUFFIXES, list_grouped_file_lengths
+from scripts.generate_course import main as generate_course_main
 
-SQLModel.metadata.create_all(engine)
+app = Typer(help="Run the Lernilo API server and utility scripts")
+
+
+def run_server(host: str, port: int, reload: bool):
+    from sqlmodel import SQLModel
+
+    # noinspection PyUnusedImports
+    import lernilo.models
+    from lernilo.db import engine
+
+    SQLModel.metadata.create_all(engine)
+    uvicorn.run("lernilo:api_app", reload=reload, port=port, host=host)
+
+
+@app.command("run", help="Run the Lernilo API server")
+def main(
+        host: str = Option("0.0.0.0", "-H", "--host", help="Host to bind the server to"),
+        port: int = Option(9000, "-p", "--port", help="Port to bind the server to"),
+        reload: bool = Option(False, "-r", "--reload", help="Enable auto-reload on code changes"),
+):
+    run_server(host, port, reload)
+
+
+@app.command("generate-course", help="Generate the course JSON from tagged sentences")
+def generate_course():
+    generate_course_main()
+
+
+@app.command("count-length", help="Count lines of code in a directory")
+def count_program_length(
+        path: Path = Argument(Path.cwd(), help="Directory to inspect"),
+        suffix: list[str] = Option(DEFAULT_SUFFIXES, "-s", "--suffix",
+                                          help="File suffix to include; repeat for multiple suffixes"),
+):
+    list_grouped_file_lengths(path, suffix)
+
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Run the Lernilo API server')
-    parser.add_argument('-H', '--host', type=str, default='0.0.0.0',
-                        help='Host to bind the server to (default: 0.0.0.0)')
-    parser.add_argument('-p', '--port', type=int, default=9000,
-                        help='Port to bind the server to (default: 9000)')
-    parser.add_argument('-r', '--reload', action='store_true', default=False,
-                        help='Enable auto-reload on code changes (default: False)')
-
-    args = parser.parse_args()
-
-    uvicorn.run("lernilo:api_app", reload=args.reload, port=args.port, host=args.host)
+    app()

@@ -4,8 +4,8 @@ from typing import Annotated
 from fastapi import HTTPException, Path, Depends
 
 from .crud import get_vocabulary_list_by_id, get_vocab_by_id
-from ..routes.deps import SessionDep
 from ..models import Vocabulary, VocabularyList
+from ..routes.deps import SessionDep
 
 
 def validate_vocab_list_exists(vocab_list):

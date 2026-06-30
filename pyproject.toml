@@ -13,8 +13,8 @@ dependencies = [
     "jwt-manager>=0.1.0",
     "pandas-stubs~=3.0.2",
     "passlib>=1.7.4",
-#    "psycopg2>=2.9.11",
-        "psycopg2-binary>=2.9.11",
+    #    "psycopg2>=2.9.11",
+    "psycopg2-binary>=2.9.11",
     "pydantic[email]>=2.12.3",
     #    "pyjwt>=2.10.1",
     "python-dotenv>=1.2.1",
@@ -27,6 +27,7 @@ dependencies = [
     "typer>=0.20.0",
     "uvicorn>=0.38.0",
     "websockets>=16.0",
+    "rich>=14.2.0",
 ]
 
 [dependency-groups]
@@ -38,5 +39,5 @@ dev = [
     "matplotlib>=3.10.8",
 ]
 docs = [
-    "zensical>=0.0.16",
+    "zensical>=0.0.20",
 ]

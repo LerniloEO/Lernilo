@@ -42,6 +42,7 @@ class User(UserBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     hashed_password: str
     lists: list["VocabularyList"] = Relationship(back_populates="owner")
+    past_lessons: list["PastLesson"] = Relationship(back_populates="user")
 
 
 # To be returned via API
@@ -56,3 +57,4 @@ class UsersPublic(SQLModel):
 
 # Avoid circular imports
 from .vocabulary import VocabularyList
+from ..content.models import PastLesson

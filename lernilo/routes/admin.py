@@ -7,8 +7,8 @@ from lernilo.models import UserCreate, UsersPublic, UserUpdate, User, UserPublic
 from lernilo.user_manager import get_user_by_email, create_user, get_users, update_user, \
     validate_user_not_exist, delete_user, get_user_by_id, validate_user_exist
 from lernilo.vocabularies import list_all_vocabularies, VocabDep, delete_vocabulary, update_vocabulary, \
-    create_vocabulary, \
-    delete_vocabulary_list, VocabListDep, update_vocabulary_list, create_vocabulary_list, list_all_vocabulary_lists
+    create_vocabulary, delete_vocabulary_list, VocabListDep, update_vocabulary_list, create_vocabulary_list, \
+    list_all_vocabulary_lists
 from .deps import get_current_active_superuser, SessionDep, UserDep, get_existing_user, TokenDep, get_current_user
 
 router = APIRouter(
