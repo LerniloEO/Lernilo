@@ -34,7 +34,7 @@ def generate_course():
     generate_course_main()
 
 
-@app.command("count-length", help="Count lines of code in a directory")
+@app.command("length", help="Count lines of code in a directory")
 def count_program_length(
         path: Path = Argument(Path.cwd(), help="Directory to inspect"),
         suffix: list[str] = Option(DEFAULT_SUFFIXES, "-s", "--suffix",
