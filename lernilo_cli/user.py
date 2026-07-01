@@ -6,11 +6,11 @@ from rich import print as rich_print
 from rich.table import Table
 from typer import Typer, Option, Exit, Argument
 
-from .load_session import load_session
 from .shared import (
     print_user, print_vocab, print_list,
     handle_response, handle_delete_response,
-    confirm_delete, check_update_dict
+    confirm_delete, check_update_dict,
+    load_session
 )
 from .validators import (
     check_email, check_password, check_name,
@@ -298,6 +298,15 @@ def start_practice(
 
     r = session.get("/practice", params={"vocab_list_id": list_id})
     handle_response(r, handle_practice)
+
+
+@practice.command("run", help="Start an interactive practice session.")
+def run_practice(
+        timeout: Annotated[int, Option(help="Socket timeout in seconds")] = 5
+):
+    """Start an interactive practice session."""
+    from .practice import main as ws_main
+    raise Exit(ws_main(timeout=timeout))
 
 
 def input_int(prompt: str, le: int, gt: int = 0):

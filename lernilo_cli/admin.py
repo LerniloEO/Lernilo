@@ -5,11 +5,11 @@ from rich.table import Table
 from typer import Typer, Option, Exit, Argument
 
 from .connection import RefreshTokenSession
-from .load_session import load_session
 from .shared import (
     print_user, print_vocab, print_list,
     handle_response, handle_delete_response,
-    confirm_delete, check_update_dict
+    confirm_delete, check_update_dict,
+    load_session
 )
 from .validators import (
     check_email, check_password, check_name,
@@ -21,7 +21,6 @@ admin = Typer(name="Admin", help="Admin Access")
 admin_users = Typer(name="User Manager", help="Manages users")
 admin_vocabs = Typer(name="Vocabulary Manager", help="Manages vocabularies")
 admin_lists = Typer(name="List Manager", help="Manages vocabulary lists")
-
 
 
 # ============ USER MANAGEMENT ============

@@ -4,7 +4,12 @@ This module contains common helper functions used across admin and user CLI modu
 for printing entities and handling API responses.
 """
 
+import os
+
+from dotenv import find_dotenv, load_dotenv
 from typer import Exit
+
+from .connection import RefreshTokenSession
 
 
 def print_user(user: dict):
@@ -123,3 +128,14 @@ def check_update_dict(update_dict: dict):
     if not update_dict:
         print("No fields to update specified.")
         raise Exit(1)
+
+
+def load_session():
+    dotenv_path = find_dotenv()
+    load_dotenv(dotenv_path)
+
+    user_email = os.getenv("VOCAB2_USERNAME", None)
+    user_password = os.getenv("VOCAB2_PASSWORD", None)
+    base_url = os.getenv("API_BASE_URL", "http://localhost:800")
+
+    return RefreshTokenSession(user_email, user_password, base_url)
