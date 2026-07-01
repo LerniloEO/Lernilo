@@ -41,10 +41,7 @@ async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserW
         first_unit = session.exec(select(Unit).where(Unit.order_id == 0)).first()
         assert first_unit is not None, "Invalid course: no unit with order id 0"
 
-        introduce_unit(session, user, first_unit)
-
-        session.add(CurrentUnit(user_id=user.id, unit_id=first_unit.id))
-        session.commit()
+        introduce_unit(session, user, first_unit, current_unit=True)
 
     generator = iter(practice_generator(user))
 

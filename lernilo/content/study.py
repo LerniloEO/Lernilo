@@ -1,5 +1,5 @@
 from fsrs import Rating
-from sqlmodel import Session, select
+from sqlmodel import Session, select, delete
 
 from .models import Sentence, CurrentUnit, Unit, Question
 from .polyfsrs import LerniloPolyFSRS
@@ -14,9 +14,14 @@ def introduce_sentences(session: Session, user: User, sentence_ids):
     poly_fsrs.register_options(sentences)
 
 
-def introduce_unit(session: Session, user: User, unit: Unit):
+def introduce_unit(session: Session, user: User, unit: Unit, current_unit: bool = True):
     new_sentences = unit.new_sentences.split(",")
     introduce_sentences(session, user, new_sentences)
+
+    if current_unit:
+        session.exec(delete(CurrentUnit).where(CurrentUnit.user_id == user.id))
+        session.add(CurrentUnit(user_id=user.id, unit_id=unit.id))
+        session.commit()
 
 
 def introduce_next_unit(session: Session, user: User):
@@ -52,7 +57,7 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
     return 0.9 < min_retrievability < 1.0
 
 
-SENTENCES_PER_LESSON = 10
+SENTENCES_PER_LESSON = 1000
 
 
 def practice(user: User):
