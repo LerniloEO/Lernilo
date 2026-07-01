@@ -65,9 +65,11 @@ def practice(user: User):
 
     print("\n".join(map(str, poly_fsrs.get_next_best(n=10))))
 
-    for i, sentence in enumerate(poly_fsrs.get_next_best(n=SENTENCES_PER_LESSON)):
+    num_sentences = min(poly_fsrs.num_options, SENTENCES_PER_LESSON)
+
+    for i, sentence in enumerate(poly_fsrs.get_next_best(n=num_sentences)):
         question = Question(question=sentence.content, options=["✓", " ", " ", " "], correct=0)
-        answer = yield (i, SENTENCES_PER_LESSON), question
+        answer = yield (i, num_sentences), question
 
         is_correct = question.is_correct(answer)
 

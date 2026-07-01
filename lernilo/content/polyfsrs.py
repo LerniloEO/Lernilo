@@ -177,6 +177,16 @@ class SQLPolyFSRS:
             self._refresh_cache_for_options(session, keys_to_upsert)
             session.commit()
 
+    @property
+    def num_options(self):
+        with Session(self.engine) as session:
+            count = session.exec(
+                select(func.count()).select_from(Sentence)
+                .join(SentenceDueCache, SentenceDueCache.sentence_key == Sentence.id)
+                .where(SentenceDueCache.user_id == self.user_id)
+            ).one()
+            return count
+
     def _review_tag(self, session: Session, tag: str, rating: Rating):
         card = self._get_or_create_card(session, tag)
         reviewed_card, log = self.scheduler.review_card(card, rating)
