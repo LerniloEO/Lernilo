@@ -113,11 +113,3 @@ class RefreshTokenSession(requests.Session):
             return
         elif self.access_token is None or access_token:
             self.renew_access_token()
-
-# console_handler = logging.StreamHandler(sys.stderr)
-# console_handler.setLevel("DEBUG")
-#
-# formatter = logging.Formatter("[%(levelname)s] (%(name)s) - %(message)s")
-# console_handler.setFormatter(formatter)
-#
-# logger.addHandler(console_handler)

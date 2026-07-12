@@ -57,13 +57,11 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
     return 0.9 < min_retrievability < 1.0
 
 
-SENTENCES_PER_LESSON = 1000
+SENTENCES_PER_LESSON = 10
 
 
 def practice(user: User):
     poly_fsrs = LerniloPolyFSRS(user.id, engine)
-
-    print("\n".join(map(str, poly_fsrs.get_next_best(n=10))))
 
     num_sentences = min(poly_fsrs.num_options, SENTENCES_PER_LESSON)
 

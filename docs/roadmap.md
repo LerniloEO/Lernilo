@@ -14,3 +14,5 @@
 * [x] User self updating
 * [x] Account deletion (GDPR)
 * [ ] Data export (GDPR)
+* [ ] Email verification
+    * [ ] Password reset

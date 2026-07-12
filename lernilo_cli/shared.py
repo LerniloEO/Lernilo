@@ -22,44 +22,6 @@ def print_user(user: dict):
         print(f"{name:<{indent}} {value}")
 
 
-def print_vocab(vocab: dict):
-    """Print vocabulary details in a formatted way."""
-    indent = 20
-    for name, value in (("ID", vocab.get("id", "N/A")),
-                        ("Source", vocab.get("source", "N/A")),
-                        ("Translation", vocab.get("translation", "N/A"))):
-        print(f"{name:<{indent}} {value}")
-    if "lists" in vocab:
-        print(f"{'Lists':<{indent}}")
-        for lst in vocab["lists"]:
-            print(f"  - {lst.get('name', 'N/A')} ({lst.get('id', 'N/A')})")
-
-
-def print_list(lst: dict, show_owner: bool = True):
-    """Print vocabulary list details in a formatted way.
-
-    Args:
-        lst: The vocabulary list dictionary
-        show_owner: Whether to show owner information (for admin views)
-    """
-    indent = 20
-    for name, value in (("ID", lst.get("id", "N/A")),
-                        ("Name", lst.get("name", "N/A"))):
-        print(f"{name:<{indent}} {value}")
-
-    if show_owner:
-        # Handle both admin format (owner_id) and user format (owner dict)
-        if "owner_id" in lst:
-            print(f"{'Owner ID':<{indent}} {lst.get('owner_id', 'N/A')}")
-        elif "owner" in lst:
-            print(f"{'Owner':<{indent}} {lst['owner'].get('email', 'N/A')}")
-
-    if "items" in lst:
-        print(f"{'Items':<{indent}} {len(lst['items'])} vocabularies")
-        for item in lst["items"]:
-            print(f"  - {item.get('source', 'N/A')} -> {item.get('translation', 'N/A')}")
-
-
 def handle_response(r, success_callback=None, exit_after_callback=True):
     """Handle API response with proper error handling.
 
@@ -90,7 +52,7 @@ def handle_delete_response(r, entity_name: str, entity_id: str):
 
     Args:
         r: The requests Response object
-        entity_name: Name of the entity type (e.g., "User", "Vocabulary", "List")
+        entity_name: Name of the entity type (e.g., "User")
         entity_id: The ID of the deleted entity
 
     Raises:
@@ -106,7 +68,7 @@ def confirm_delete(entity_name: str, entity_id: str) -> bool:
     """Prompt user for delete confirmation.
 
     Args:
-        entity_name: Name of the entity type (e.g., "user", "vocabulary", "list")
+        entity_name: Name of the entity type (e.g., "user")
         entity_id: The ID or description of the entity to delete
 
     Returns:
@@ -134,8 +96,8 @@ def load_session():
     dotenv_path = find_dotenv()
     load_dotenv(dotenv_path)
 
-    user_email = os.getenv("VOCAB2_USERNAME", None)
-    user_password = os.getenv("VOCAB2_PASSWORD", None)
-    base_url = os.getenv("API_BASE_URL", "http://localhost:800")
+    user_email = os.getenv("LERNILO_USERNAME", None)
+    user_password = os.getenv("LERNILO_PASSWORD", None)
+    base_url = os.getenv("API_BASE_URL", "http://localhost:9000")
 
     return RefreshTokenSession(user_email, user_password, base_url)

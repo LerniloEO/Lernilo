@@ -15,19 +15,3 @@ from .user import (
     UserPublic,
     UsersPublic
 )
-from .vocabulary import (
-    VocabularyListItem,
-    VocabularyBase,
-    VocabularyCreate,
-    VocabularyUpdate,
-    VocabularyUpdate,
-    VocabularyPublic,
-    Vocabulary,
-    VocabulariesPublic,
-    VocabularyListBase,
-    VocabularyListCreate,
-    VocabularyListUpdate,
-    VocabularyList,
-    VocabularyListPublic,
-    VocabularyListsPublic
-)
