@@ -76,7 +76,7 @@ def main(timeout: int):
     session = load_session()
     session.renew_tokens(access_token=True)
 
-    ws_url = "ws://localhost:9000/course/practice"
+    ws_url = f"ws://{session.base_url}/course/practice"
 
     headers: dict[str, str] = {"Authorization": f"Bearer {session.access_token}"}
 

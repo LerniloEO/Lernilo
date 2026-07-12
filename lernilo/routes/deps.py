@@ -51,16 +51,12 @@ UserDep = Annotated[User, Depends(get_existing_user)]
 async def get_current_user_ws(
         websocket: WebSocket,
 ) -> User:
-    """
-    WebSocket-compatible authentication dependency.
-    Extracts token from Authorization header (Bearer <token>)
-    """
     auth_header = websocket.headers.get("authorization")
     if auth_header is None or not auth_header.lower().startswith("bearer "):
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         raise HTTPException(status_code=403, detail="Token not provided")
 
-    token = auth_header[7:]  # TODO: Remove "Bearer " prefix properly
+    token = auth_header[7:]
 
     try:
         payload = TokenManager(get_session_context_manager).validate_token(token)
@@ -79,5 +75,3 @@ async def get_current_user_ws(
 
 
 CurrentUserWS = Annotated[User, Depends(get_current_user_ws)]
-
-# TODO: add consistency with UserDep vs CurrentUser and CurrentUserWS

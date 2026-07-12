@@ -13,15 +13,16 @@ logger.setLevel("DEBUG")
 
 
 class RefreshTokenSession(requests.Session):
-    def __init__(self, username, password, base_url):
+    def __init__(self, username, password, base_url, protocol):
         super().__init__()
 
         self.username = username
         self.password = password
 
         self.base_url = base_url
-        self.login_url = f"{base_url}/login/login"
-        self.refresh_url = f"{base_url}/login/refresh"
+        self.protocol = protocol
+        self.login_url = f"{protocol}://{base_url}/login/login"
+        self.refresh_url = f"{protocol}://{base_url}/login/refresh"
 
         self.refresh_token = None
         self.access_token = None
@@ -57,7 +58,7 @@ class RefreshTokenSession(requests.Session):
             headers |= {"Authorization": f"Bearer {self.access_token}"}
 
         if parse_url(url).scheme is None:
-            url = self.base_url + ("/" if not url.startswith("/") else "") + url
+            url = f"{self.protocol}://{self.base_url}{"" if url.startswith("/") else "/"}{url}"
 
         while True:
             r = super().request(method, url, params, data, headers, cookies, files, auth, timeout, allow_redirects,

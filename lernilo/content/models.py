@@ -128,7 +128,7 @@ class PastLesson(SQLModel, table=True):
     unit_id: uuid.UUID = SQLField(foreign_key="unit.id")
     unit: "Unit" = Relationship()
 
-    name: str = SQLField(max_length=255)  # TODO: Why length?
+    name: str = SQLField()
     order_id: int = SQLField(index=True)
 
 

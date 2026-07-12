@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlmodel import select
 from starlette.websockets import WebSocket
 
@@ -26,7 +26,7 @@ router = APIRouter(prefix="/course")
 
 
 @router.get("/structure", response_model=CourseStructurePublic)
-def get_course(session: SessionDep, user: CurrentUser, n: int = 100):  # TODO: add limit for n
+def get_course(session: SessionDep, user: CurrentUser, n: int = Query(100, le=1000)):
     return {
         "course": load_course(session),
         "past_lessons": get_past_lessons(session, user, n)

@@ -1,9 +1,3 @@
-"""Shared utilities for CLI commands.
-
-This module contains common helper functions used across admin and user CLI modules
-for printing entities and handling API responses.
-"""
-
 import os
 
 from dotenv import find_dotenv, load_dotenv
@@ -13,7 +7,6 @@ from .connection import RefreshTokenSession
 
 
 def print_user(user: dict):
-    """Print user details in a formatted way."""
     indent = 20
     for name, value in (("Email", user.get("email", "N/A")),
                         ("Name", user.get("name", "N/A")),
@@ -22,23 +15,11 @@ def print_user(user: dict):
         print(f"{name:<{indent}} {value}")
 
 
-def handle_response(r, success_callback=None, exit_after_callback=True):
-    """Handle API response with proper error handling.
-
-    Args:
-        r: The requests Response object
-        success_callback: Optional callback to execute on success with the JSON response
-        exit_after_callback: Do not end application after executing the callback
-
-    Raises:
-        Exit: raises Exit (code 0 for success, 1 for failure) if exit_after_callback is True
-    """
+def handle_response(r, success_callback=None):
     as_json = r.json() if r.content else {}
     if 200 <= r.status_code <= 299:
         if success_callback:
             success_callback(as_json)
-        if exit_after_callback:
-            raise Exit()
     elif "detail" in as_json:
         print(f"Error: {as_json['detail']}")
         raise Exit(1)
@@ -98,6 +79,10 @@ def load_session():
 
     user_email = os.getenv("LERNILO_USERNAME", None)
     user_password = os.getenv("LERNILO_PASSWORD", None)
-    base_url = os.getenv("API_BASE_URL", "http://localhost:9000")
+    base_url = os.getenv("API_BASE_URL", "localhost:9000")
+    use_https = os.getenv("LERNILO_USE_HTTPS", "false")
 
-    return RefreshTokenSession(user_email, user_password, base_url)
+    assert use_https in {"true", "false"}, f"Invalid value for 'LERNILO_USE_HTTPS': {use_https!r}"
+    protocol = "https" if use_https == "true" else "http"
+
+    return RefreshTokenSession(user_email, user_password, base_url, protocol)

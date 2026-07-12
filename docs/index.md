@@ -1,6 +1,6 @@
 # Lernilo
 
-[//]: # (TODO: add description)
+Lernilo is the next-generation app for learning Esperanto.
 
 ## Features
 
