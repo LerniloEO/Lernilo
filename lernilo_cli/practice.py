@@ -59,8 +59,11 @@ async def _connect_and_receive(ws_url: str, headers: dict[str, str], timeout: in
                     case {"type": "finish"}:
                         pass
 
-                    case {"type": "new_unit"}:
-                        print("New Unit unlocked!")
+                    case {"type": "unit_done", "course_finished": course_finished}:
+                        if course_finished:
+                            print("Course finished!")
+                        else:
+                            print("New Unit unlocked!")
 
                     case _:
                         raise TypeError(f"Invalid message: {message}")

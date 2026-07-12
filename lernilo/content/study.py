@@ -24,17 +24,23 @@ def introduce_unit(session: Session, user: User, unit: Unit, current_unit: bool 
         session.commit()
 
 
-def introduce_next_unit(session: Session, user: User):
+def introduce_next_unit(session: Session, user: User) -> bool:
+    """
+    Introduce the next unit
+
+    Returns:
+        Whether the course is finished.
+    """
     current_unit = session.get(Unit, session.get(CurrentUnit, user.id).unit_id)
     current_unit_order_id = current_unit.order_id
 
     next_order_id = current_unit_order_id + 1
     next_unit = session.exec(select(Unit).where(Unit.order_id == next_order_id)).first()
     if next_unit is None:
-        print("Course finished")  # TODO: add better handling
-        return
+        return True
 
     introduce_unit(session, user, next_unit)
+    return False
 
 
 def should_introduce_next_unit(session: Session, user: User) -> bool:

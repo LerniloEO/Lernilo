@@ -11,7 +11,7 @@ from ..content.models import (
     QuestionMessage,
     AnswerMessage,
     FeedbackMessage,
-    NewUnitMessage,
+    UnitDoneMessage,
     Unit,
     CurrentUnit
 )
@@ -59,9 +59,9 @@ async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserW
         await websocket.send_json(FeedbackMessage(question_id=i, correct=is_correct).model_dump())
 
     if should_introduce_next_unit(session=session, user=user):
-        introduce_next_unit(session, user)
+        course_finished = introduce_next_unit(session, user)
 
-        await websocket.send_json(NewUnitMessage().model_dump())
+        await websocket.send_json(UnitDoneMessage(course_finished=course_finished).model_dump())
 
     await websocket.send_json(FinishMessage().model_dump())
     await websocket.close()

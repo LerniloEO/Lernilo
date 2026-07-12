@@ -102,8 +102,10 @@ class FinishMessage(BaseMessage):
     type: Literal["finished"] = "finish"
 
 
-class NewUnitMessage(BaseMessage):
-    type: Literal["new_unit"] = "new_unit"
+class UnitDoneMessage(BaseMessage):
+    type: Literal["unit_done"] = "unit_done"
+
+    course_finished: bool = Field(False)
 
 
 class Question(BaseModel):
