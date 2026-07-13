@@ -1,21 +1,15 @@
 import itertools
 from dataclasses import dataclass
-from pathlib import Path
 
 import pandas as pd
 from sqlmodel import Session
 from tqdm import tqdm
 
 from lernilo.content.models import Sentence
+from scripts.add_tags import apply_tags, load_tagged_sentences
 from scripts.tag_order import calc_tag_order
 
 NEW_TAGS_PER_UNIT = 5
-
-
-def load_tagged_sentences():
-    sentences = pd.read_csv(Path(__file__).parent / "resources/sentences_tagged.csv")
-    sentences["tags"] = sentences["tags"].str.split(", ").apply(set)
-    return sentences
 
 
 def get_buildable_sentences(sentences: pd.DataFrame, tags):
@@ -49,7 +43,11 @@ def main():
     from lernilo.db import engine
     from lernilo.content.models import Unit as UnitDB
 
-    print("Starting...")
+    print("Generating tags...", end="")
+
+    apply_tags()
+
+    print("Done")
 
     tagged_sentences = load_tagged_sentences()
 

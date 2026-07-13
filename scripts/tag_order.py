@@ -47,8 +47,8 @@ def calc_tag_order(
                     elif tag in remaining and len(remaining) > 1:
                         affected += 1
 
-            # Prefer higher immediate, then higher affected for tie-break
-            if (immediate, affected) > (best_immediate, best_affected):
+            # Prefer tags with higher affected
+            if (affected, immediate) > (best_affected, best_immediate):
                 best_immediate = immediate
                 best_affected = affected
                 best_tag = tag
