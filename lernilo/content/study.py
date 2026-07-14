@@ -1,7 +1,10 @@
+import random
+
 from fsrs import Rating
+from sqlalchemy import func
 from sqlmodel import Session, select, delete
 
-from .models import Sentence, CurrentUnit, Unit, Question
+from .models import Sentence, CurrentUnit, Unit, Question, Translation, get_translation
 from .polyfsrs import LerniloPolyFSRS
 from ..db import engine
 from ..models import User
@@ -66,13 +69,31 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
 SENTENCES_PER_LESSON = 10
 
 
-def practice(user: User):
+def practice(session: Session, user: User):
     poly_fsrs = LerniloPolyFSRS(user.id, engine)
 
     num_sentences = min(poly_fsrs.num_options, SENTENCES_PER_LESSON)
 
     for i, sentence in enumerate(poly_fsrs.get_next_best(n=num_sentences)):
-        question = Question(question=sentence.content, options=["✓", " ", " ", " "], correct=0)
+        translation = get_translation(session, sentence, "deu")
+        if translation is not None:
+            options = session.exec(
+                select(Translation)
+                .where(Translation.id != translation.id)
+                .order_by(func.random())
+                .limit(4)
+            ).all()
+            options = [option.content for option in options] + [translation.content]
+
+            random.shuffle(options)
+            correct_index = options.index(translation.content)
+
+            print(options, correct_index)
+        else:
+            options = ["✓", " ", " ", " "]
+            correct_index = 0
+
+        question = Question(question=sentence.content, options=options, correct=correct_index)
         answer = yield (i, num_sentences), question
 
         is_correct = question.is_correct(answer)

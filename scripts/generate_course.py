@@ -1,15 +1,26 @@
 import itertools
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
 from sqlmodel import Session
 from tqdm import tqdm
 
-from lernilo.content.models import Sentence
-from scripts.add_tags import apply_tags, load_tagged_sentences
+from scripts.add_tags import load_tagged_sentences, apply_tags
 from scripts.tag_order import calc_tag_order
 
-NEW_TAGS_PER_UNIT = 5
+TRANSLATION_BASE_PATH = Path(__file__).parent / "resources"
+
+
+def read_translations(path: Path):
+    translations = pd.read_csv(
+        path, sep="\t", quoting=3, encoding="utf-8"
+    )
+    translations.columns = ["sentence_id", "sentence", "translation_id", "translation"]
+    return translations
+
+
+NEW_TAGS_PER_UNIT = 10
 
 
 def get_buildable_sentences(sentences: pd.DataFrame, tags):
@@ -41,12 +52,10 @@ def generate_units(sentences):
 
 def main():
     from lernilo.db import engine
-    from lernilo.content.models import Unit as UnitDB
+    from lernilo.content.models import Translation, SentenceTranslationLink, Unit as UnitDB, Sentence, SupportedLanguage
 
     print("Generating tags...", end="")
-
     apply_tags()
-
     print("Done")
 
     tagged_sentences = load_tagged_sentences()
@@ -56,8 +65,8 @@ def main():
 
     units = []
 
-    with Session(engine) as session:
-        for i, unit in tqdm(enumerate(generate_units(tagged_sentences)), total=total_units):
+    with (Session(engine) as session):
+        for i, unit in tqdm(enumerate(generate_units(tagged_sentences)), total=total_units, desc="Generating units"):
             units.append(
                 UnitDB(
                     order_id=i,
@@ -77,15 +86,69 @@ def main():
                     sentence_to_unit_id[sentence_id] = unit.id
 
         sentences = []
+        sentence_ids = set()
 
-        for i, (id_, sentence, tags) in tqdm(tagged_sentences.iterrows(), total=len(tagged_sentences)):
+        for i, (id_, sentence, tags) in tqdm(
+                tagged_sentences.iterrows(),
+                total=len(tagged_sentences),
+                desc="Adding sentences"
+        ):
             introduced_in = sentence_to_unit_id.get(str(id_))
             sentences.append(
                 Sentence(id=str(id_), content=sentence, introduced_in=introduced_in)
             )
+            sentence_ids.add(str(id_))
 
+        print("Saving sentences...", end="")
         session.add_all(sentences)
         session.commit()
+        print("Done")
+
+        translation_rows: list[Translation] = []
+        translation_links: list[SentenceTranslationLink] = []
+
+        for lang, translation_name, translation_path in [
+            ("deu", "Deutsch", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Deutsch - 2026-04-21.tsv"),
+            ("por", "Português", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Portugiesisch - 2026-07-17.tsv"),
+            ("eng", "English", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Englisch - 2026-07-18.tsv")
+        ]:
+            print("Loading translations...", end="")
+            translations = read_translations(translation_path)
+            print("Done")
+
+            translation_length_before = len(translations)
+            translations = translations[translations["sentence_id"].astype(str).isin(sentence_ids)]
+            print(f"Removed {translation_length_before - len(translations)} sentences without valid sentence IDs")
+
+            seen_translation_ids = set()
+            for row in tqdm(
+                    translations.itertuples(), total=len(translations), desc=f"Adding translations for '{lang}'"
+            ):
+                if row.translation_id not in seen_translation_ids:
+                    translation_rows.append(
+                        Translation(
+                            id=str(row.translation_id),
+                            content=row.translation,
+                            lang=lang
+                        )
+                    )
+                    seen_translation_ids.add(row.translation_id)
+
+                translation_links.append(
+                    SentenceTranslationLink(
+                        sentence_id=str(row.sentence_id),
+                        translation_id=str(row.translation_id),
+                        translation_lang=lang
+                    )
+                )
+
+            session.add_all(translation_rows)
+            session.commit()
+            session.add_all(translation_links)
+            session.commit()
+
+            session.add(SupportedLanguage(id=lang, name=translation_name))
+            session.commit()
 
 
 if __name__ == '__main__':

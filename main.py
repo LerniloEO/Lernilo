@@ -29,7 +29,7 @@ def main(
     run_server(host, port, reload)
 
 
-@app.command("generate-course", help="Generate the course JSON from tagged sentences")
+@app.command("generate-course", help="Generate the course and insert it into the database")
 def generate_course():
     generate_course_main()
 

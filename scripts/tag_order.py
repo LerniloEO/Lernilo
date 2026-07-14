@@ -1,8 +1,5 @@
 from collections import defaultdict
-from pathlib import Path
 from typing import Iterator
-
-INPUT_PATH = Path(__file__).parent / "resources/epo_sentences_detailed.tsv"
 
 
 def calc_tag_order(

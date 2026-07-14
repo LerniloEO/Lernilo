@@ -5,6 +5,7 @@ from typing import Literal, Any, Annotated
 
 from fsrs import Card
 from pydantic import BaseModel, Field
+from sqlalchemy import ForeignKeyConstraint, func
 from sqlmodel import SQLModel, Field as SQLField, Relationship, Session, select
 
 
@@ -44,13 +45,21 @@ class Sentence(SQLModel, table=True):
 
 class Translation(SQLModel, table=True):
     id: str = SQLField(primary_key=True)
-    lang: str = SQLField()
+    lang: str = SQLField(primary_key=True)
+    content: str
 
 
 class SentenceTranslationLink(SQLModel, table=True):
     sentence_id: str = SQLField(foreign_key="sentence.id", primary_key=True)
-    translation_id: str = SQLField(foreign_key="translation.id", primary_key=True)
-    language: str = SQLField(primary_key=True)
+    translation_id: str = SQLField(primary_key=True)
+    translation_lang: str = SQLField(primary_key=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["translation_id", "translation_lang"],
+            ["translation.id", "translation.lang"],
+        ),
+    )
 
 
 class CurrentUnit(SQLModel, table=True):
@@ -167,6 +176,24 @@ def load_course(session: Session):
     return session.exec(
         select(Unit).order_by(Unit.order_id)
     ).all()
+
+
+def get_translation(session: Session, sentence: Sentence, lang: str) -> Translation:
+    translation = session.exec(
+        select(Translation)
+        .join(
+            SentenceTranslationLink,
+            SentenceTranslationLink.translation_id == Translation.id
+        )
+        .where(
+            SentenceTranslationLink.sentence_id == sentence.id,
+            SentenceTranslationLink.translation_lang == lang,
+            Translation.lang == lang
+        )
+        .order_by(func.random())
+        .limit(1)
+    ).first()
+    return translation
 
 
 # Avoid circular imports

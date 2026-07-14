@@ -43,7 +43,7 @@ async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserW
 
         introduce_unit(session, user, first_unit, current_unit=True)
 
-    generator = iter(practice_generator(user))
+    generator = iter(practice_generator(session, user))
 
     while True:
         try:
