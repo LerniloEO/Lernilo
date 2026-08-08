@@ -1,19 +1,17 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlmodel import select
 from starlette.websockets import WebSocket
 
-from .deps import CurrentUser, SessionDep, get_current_user_ws, CurrentUserWS
+from .deps import SessionDep, get_current_user_ws, CurrentUserWS
 from ..content.models import (
-    CourseStructurePublic,
     FinishMessage,
-    get_past_lessons,
-    load_course,
     QuestionMessage,
     AnswerMessage,
     FeedbackMessage,
     UnitDoneMessage,
     Unit,
-    CurrentUnit
+    CurrentUnit,
+    SupportedLanguage
 )
 from ..content.study import (
     should_introduce_next_unit,
@@ -25,12 +23,19 @@ from ..content.study import (
 router = APIRouter(prefix="/course")
 
 
-@router.get("/structure", response_model=CourseStructurePublic)
-def get_course(session: SessionDep, user: CurrentUser, n: int = Query(100, le=1000)):
-    return {
-        "course": load_course(session),
-        "past_lessons": get_past_lessons(session, user, n)
-    }
+# add language. This is currently not being used.
+# @router.get("/structure", response_model=CourseStructurePublic)
+# def get_course(session: SessionDep, user: CurrentUser, n: int = Query(100, le=1000)):
+#     return {
+#         "course": load_course(session),
+#         "past_lessons": get_past_lessons(session, user, n)
+#     }
+
+
+@router.get("/languages")
+def get_languages(session: SessionDep):
+    languages = session.exec(select(SupportedLanguage)).all()
+    return languages
 
 
 @router.websocket("/practice", dependencies=[Depends(get_current_user_ws)])
@@ -38,10 +43,10 @@ async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserW
     await websocket.accept()
 
     if session.get(CurrentUnit, user.id) is None:
-        first_unit = session.exec(select(Unit).where(Unit.order_id == 0)).first()
+        first_unit = session.exec(select(Unit).where(Unit.order_id == 0, Unit.lang == user.lang)).one()
         assert first_unit is not None, "Invalid course: no unit with order id 0"
 
-        introduce_unit(session, user, first_unit, current_unit=True)
+        introduce_unit(session, user, first_unit)
 
     generator = iter(practice_generator(session, user))
 

@@ -1,4 +1,5 @@
 import itertools
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,6 +34,13 @@ class Unit:
     sentences: list[str]
 
 
+@contextmanager
+def status(desc: str = "Working..."):
+    print(desc, end="")
+    yield
+    print("Done")
+
+
 def generate_units(sentences):
     buildable_sentence_ids = set()
     all_tags = set()
@@ -54,9 +62,8 @@ def main():
     from lernilo.db import engine
     from lernilo.content.models import Translation, SentenceTranslationLink, Unit as UnitDB, Sentence, SupportedLanguage
 
-    print("Generating tags...", end="")
-    apply_tags()
-    print("Done")
+    with status("Generating tags..."):
+        apply_tags()
 
     tagged_sentences = load_tagged_sentences()
 
@@ -66,25 +73,6 @@ def main():
     units = []
 
     with (Session(engine) as session):
-        for i, unit in tqdm(enumerate(generate_units(tagged_sentences)), total=total_units, desc="Generating units"):
-            units.append(
-                UnitDB(
-                    order_id=i,
-                    name=f"Unit {i}",
-                    new_tags=",".join(unit.tags),
-                    new_sentences=",".join(map(str, unit.sentences))
-                )
-            )
-
-        session.add_all(units)
-        session.commit()
-
-        sentence_to_unit_id = {}
-        for unit in units:
-            for sentence_id in unit.new_sentences.split(","):
-                if sentence_id:
-                    sentence_to_unit_id[sentence_id] = unit.id
-
         sentences = []
         sentence_ids = set()
 
@@ -93,16 +81,14 @@ def main():
                 total=len(tagged_sentences),
                 desc="Adding sentences"
         ):
-            introduced_in = sentence_to_unit_id.get(str(id_))
             sentences.append(
-                Sentence(id=str(id_), content=sentence, introduced_in=introduced_in)
+                Sentence(id=str(id_), content=sentence)
             )
             sentence_ids.add(str(id_))
 
-        print("Saving sentences...", end="")
-        session.add_all(sentences)
-        session.commit()
-        print("Done")
+        with status("Saving sentences..."):
+            session.add_all(sentences)
+            session.commit()
 
         translation_rows: list[Translation] = []
         translation_links: list[SentenceTranslationLink] = []
@@ -112,13 +98,45 @@ def main():
             ("por", "Português", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Portugiesisch - 2026-07-17.tsv"),
             ("eng", "English", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Englisch - 2026-07-18.tsv")
         ]:
-            print("Loading translations...", end="")
-            translations = read_translations(translation_path)
-            print("Done")
 
+            with status("Loading translations..."):
+                translations = read_translations(translation_path)
+
+            # Remove translations without sentences (due to newer translations)
             translation_length_before = len(translations)
             translations = translations[translations["sentence_id"].astype(str).isin(sentence_ids)]
             print(f"Removed {translation_length_before - len(translations)} sentences without valid sentence IDs")
+
+            sentence_count_before = len(tagged_sentences)
+            used_sentence_ids = translations["sentence_id"].unique()
+            used_sentences = tagged_sentences[tagged_sentences["id"].isin(used_sentence_ids)]
+            print(f"Before {sentence_count_before} After {len(used_sentences)}")
+
+            session.add(SupportedLanguage(id=lang, name=translation_name))
+            session.commit()
+
+            tag_count = len(set().union(*used_sentences["tags"].to_list()))
+            total_units = tag_count // NEW_TAGS_PER_UNIT + (1 if tag_count % NEW_TAGS_PER_UNIT != 0 else 0)
+
+            units = []
+
+            for i, unit in tqdm(
+                    enumerate(generate_units(used_sentences)),
+                    total=total_units,
+                    desc="Generating units"
+            ):
+                units.append(
+                    UnitDB(
+                        order_id=i,
+                        name=f"Unit {i}",
+                        new_tags=",".join(unit.tags),
+                        new_sentences=",".join(map(str, unit.sentences)),
+                        lang=lang
+                    )
+                )
+
+            session.add_all(units)
+            session.commit()
 
             seen_translation_ids = set()
             for row in tqdm(
@@ -145,9 +163,6 @@ def main():
             session.add_all(translation_rows)
             session.commit()
             session.add_all(translation_links)
-            session.commit()
-
-            session.add(SupportedLanguage(id=lang, name=translation_name))
             session.commit()
 
 

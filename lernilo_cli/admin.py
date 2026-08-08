@@ -27,13 +27,14 @@ def register(
         password: Annotated[
             str, Option(prompt=True, confirmation_prompt=True, hide_input=True, callback=check_password)],
         name: Annotated[str, Option(prompt=True, callback=check_name)],
+        lang: Annotated[str, Option(help="The language code")] = "eng",
         superuser: Annotated[bool, Option("--superuser/--no-superuser", help="Grant superuser privileges")] = False,
 ):
     """Register a new user (admin only)."""
     session = load_session()
 
     r = session.post("/admin/register", json=dict(
-        password=password, email=email, is_superuser=superuser, name=name))
+        password=password, email=email, is_superuser=superuser, name=name, lang=lang))
     handle_response(r, print_user)
 
 
@@ -56,12 +57,13 @@ def list_users(
     """List all users with optional filtering."""
     session = load_session()
 
-    table = Table("Name", "Email", "IsSuperuser", "ID")
+    table = Table("Name", "Email", "Language", "IsSuperuser", "ID")
     users_data = load_users(session, email=email, limit=limit, offset=offset)
     for user in users_data.get("users", []):
         table.add_row(
             user.get("name", "N/A"),
             user.get("email", "N/A"),
+            user.get("lang", "N/A"),
             str(user.get("is_superuser", False)),
             user.get("id", "N/A")
         )
@@ -80,17 +82,7 @@ def get_user(
     handle_response(r, print_user)
 
 
-@admin_users.command("update", help="Update a user")
-def update_user(
-        user_id: Annotated[str, Argument(callback=check_uuid, help="User UUID to update")],
-        email: Annotated[Optional[str], Option(callback=check_optional_email, help="New email")] = None,
-        password: Annotated[Optional[str], Option(callback=check_optional_password, help="New password")] = None,
-        name: Annotated[Optional[str], Option(callback=check_optional_name, help="New name")] = None,
-        is_superuser: Annotated[Optional[bool], Option("--superuser/--no-superuser", help="Superuser status")] = None
-):
-    """Update an existing user."""
-    session = load_session()
-
+def _update_user(session, user_id, password, name, email, lang, is_superuser):
     update_dict = {}
     if password is not None:
         update_dict["password"] = password
@@ -98,6 +90,8 @@ def update_user(
         update_dict["name"] = name
     if email is not None:
         update_dict["email"] = email
+    if lang is not None:
+        update_dict["lang"] = lang
     if is_superuser is not None:
         update_dict["is_superuser"] = is_superuser
 
@@ -107,12 +101,28 @@ def update_user(
     handle_response(r, print_user)
 
 
+@admin_users.command("update", help="Update a user")
+def update_user(
+        user_id: Annotated[str, Argument(callback=check_uuid, help="User UUID to update")],
+        email: Annotated[Optional[str], Option(callback=check_optional_email, help="New email")] = None,
+        password: Annotated[Optional[str], Option(callback=check_optional_password, help="New password")] = None,
+        name: Annotated[Optional[str], Option(callback=check_optional_name, help="New name")] = None,
+        lang: Annotated[Optional[str], Option(help="New language")] = None,
+        is_superuser: Annotated[Optional[bool], Option("--superuser/--no-superuser", help="Superuser status")] = None
+):
+    """Update an existing user."""
+    session = load_session()
+
+    _update_user(session, user_id, password, name, email, lang, is_superuser)
+
+
 @admin_users.command("update-by-email", help="Update a user by email")
 def update_user_by_email(
         current_email: Annotated[str, Option(prompt=True, callback=check_email, help="Current email of the user")],
         email: Annotated[Optional[str], Option(callback=check_optional_email, help="New email")] = None,
         password: Annotated[Optional[str], Option(callback=check_optional_password, help="New password")] = None,
         name: Annotated[Optional[str], Option(callback=check_optional_name, help="New name")] = None,
+        lang: Annotated[Optional[str], Option(help="New language")] = None,
         is_superuser: Annotated[Optional[bool], Option("--superuser/--no-superuser", help="Superuser status")] = None
 ):
     """Update an existing user by looking up their email."""
@@ -127,20 +137,7 @@ def update_user_by_email(
 
     user_id = users[0]["id"]
 
-    update_dict = {}
-    if password is not None:
-        update_dict["password"] = password
-    if name is not None:
-        update_dict["name"] = name
-    if email is not None:
-        update_dict["email"] = email
-    if is_superuser is not None:
-        update_dict["is_superuser"] = is_superuser
-
-    check_update_dict(update_dict)
-
-    r = session.patch(f"/admin/users/{user_id}", json=update_dict)
-    handle_response(r, print_user)
+    _update_user(session, user_id, password, name, email, lang, is_superuser)
 
 
 @admin_users.command("delete", help="Delete a user")

@@ -10,6 +10,7 @@ def print_user(user: dict):
     indent = 20
     for name, value in (("Email", user.get("email", "N/A")),
                         ("Name", user.get("name", "N/A")),
+                        ("Language", user.get("lang", "N/A")),
                         ("Id", user.get("id", "N/A")),
                         ("Superuser", user.get("is_superuser", False))):
         print(f"{name:<{indent}} {value}")

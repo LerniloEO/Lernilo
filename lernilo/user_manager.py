@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import HTTPException, Query
 from sqlmodel import select, Session, func
 
+from .content.models import SupportedLanguage
 from .models import User, UserCreate, UserUpdate, UsersPublic, UserUpdateMe
 from .security import get_password_hash, verify_password
 
@@ -20,6 +21,12 @@ def get_user_by_email(session: Session, email: str) -> User | None:
 def get_all_users(session: Session) -> Sequence[User]:
     statement = select(User)
     return session.exec(statement).all()
+
+
+def validate_language_exists(session: Session, lang: str):
+    statement = select(SupportedLanguage).where(SupportedLanguage.id == lang)
+    if not session.exec(statement).first():
+        raise HTTPException(status_code=400, detail=f"Language '{lang}' not found")
 
 
 def get_users(session: Session, offset: int = 0, limit: int = Query(100, le=1000),
@@ -53,8 +60,10 @@ def _update_user_in_db(session: Session, db_user, user_data, extra_data=None):
     return db_user
 
 
-def update_user(session: Session, db_user: User, user_update: UserUpdate):
-    user_data = user_update.model_dump(exclude_unset=True)
+def update_user(session: Session, db_user: User, update_data: UserUpdate):
+    if update_data.lang is not None:
+        validate_language_exists(session, update_data.lang)
+    user_data = update_data.model_dump(exclude_unset=True)
     extra_data = {}
     if "password" in user_data:
         password = user_data["password"]
@@ -63,8 +72,10 @@ def update_user(session: Session, db_user: User, user_update: UserUpdate):
     return _update_user_in_db(session, db_user, user_data, extra_data)
 
 
-def user_update_me(session: Session, db_user: User, user_create_me: UserUpdateMe):
-    return _update_user_in_db(session, db_user, user_create_me.model_dump(exclude_unset=True))
+def user_update_me(session: Session, db_user: User, update_data: UserUpdateMe):
+    if update_data.lang is not None:
+        validate_language_exists(session, update_data.lang)
+    return _update_user_in_db(session, db_user, update_data.model_dump(exclude_unset=True))
 
 
 def delete_user(session: Session, user: User):

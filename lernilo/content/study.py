@@ -2,7 +2,7 @@ import random
 
 from fsrs import Rating
 from sqlalchemy import func
-from sqlmodel import Session, select, delete
+from sqlmodel import Session, select
 
 from .models import Sentence, CurrentUnit, Unit, Question, Translation, get_translation
 from .polyfsrs import LerniloPolyFSRS
@@ -17,14 +17,16 @@ def introduce_sentences(session: Session, user: User, sentence_ids):
     poly_fsrs.register_options(sentences)
 
 
-def introduce_unit(session: Session, user: User, unit: Unit, current_unit: bool = True):
+def introduce_unit(session: Session, user: User, unit: Unit):
     new_sentences = unit.new_sentences.split(",")
     introduce_sentences(session, user, new_sentences)
 
-    if current_unit:
-        session.exec(delete(CurrentUnit).where(CurrentUnit.user_id == user.id))
+    if (current_unit := session.get(CurrentUnit, user.id)) is not None:
+        current_unit.unit_id = unit.id
+    else:
         session.add(CurrentUnit(user_id=user.id, unit_id=unit.id))
-        session.commit()
+
+    session.commit()
 
 
 def introduce_next_unit(session: Session, user: User) -> bool:
@@ -34,11 +36,11 @@ def introduce_next_unit(session: Session, user: User) -> bool:
     Returns:
         Whether the course is finished.
     """
-    current_unit = session.get(Unit, session.get(CurrentUnit, user.id).unit_id)
+    current_unit = session.get(Unit, (session.get(CurrentUnit, user.id).unit_id, user.lang))
     current_unit_order_id = current_unit.order_id
 
     next_order_id = current_unit_order_id + 1
-    next_unit = session.exec(select(Unit).where(Unit.order_id == next_order_id)).first()
+    next_unit = session.exec(select(Unit).where(Unit.order_id == next_order_id, Unit.lang == user.lang)).first()
     if next_unit is None:
         return True
 
@@ -49,12 +51,13 @@ def introduce_next_unit(session: Session, user: User) -> bool:
 def should_introduce_next_unit(session: Session, user: User) -> bool:
     poly_fsrs = LerniloPolyFSRS(user.id, engine)
     current_unit_id = session.get(CurrentUnit, user.id).unit_id
-    new_tags = session.get(Unit, current_unit_id).new_tags.split(",")
+    new_tags = session.get(Unit, (current_unit_id, user.lang)).new_tags.split(",")
 
     min_retrievability = 1
 
     for tag in new_tags:
         card = poly_fsrs._get_or_create_card(session, tag)
+        print(tag, poly_fsrs.scheduler.get_card_retrievability(card))
         min_retrievability = min(poly_fsrs.scheduler.get_card_retrievability(card), min_retrievability)
 
     # TODO:
@@ -63,10 +66,11 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
     #  This is currently fixed by only returning True if the retrievability is less than 1. Since it is not possible to
     #  start complete a unit the same day it was first created, this is only a temporary solution.
 
-    return 0.9 < min_retrievability < 1.0
+    return 0.9 < min_retrievability  # < 1.0
 
 
 SENTENCES_PER_LESSON = 10
+OPTIONS_PER_SENTENCE = 4
 
 
 def practice(session: Session, user: User):
@@ -75,13 +79,13 @@ def practice(session: Session, user: User):
     num_sentences = min(poly_fsrs.num_options, SENTENCES_PER_LESSON)
 
     for i, sentence in enumerate(poly_fsrs.get_next_best(n=num_sentences)):
-        translation = get_translation(session, sentence, "deu")
+        translation = get_translation(session, sentence, user.lang)
         if translation is not None:
             options = session.exec(
                 select(Translation)
-                .where(Translation.id != translation.id)
+                .where(Translation.id != translation.id, Translation.lang == user.lang)
                 .order_by(func.random())
-                .limit(4)
+                .limit(OPTIONS_PER_SENTENCE)
             ).all()
             options = [option.content for option in options] + [translation.content]
 
@@ -98,6 +102,7 @@ def practice(session: Session, user: User):
 
         is_correct = question.is_correct(answer)
 
-        poly_fsrs.poly_review(sentence, Rating.Easy if is_correct else Rating.Again)
-
         yield is_correct
+
+        # TODO: since it can take a long time (> 5 sec.) this could be delayed as a background service.
+        poly_fsrs.poly_review(sentence, Rating.Easy if is_correct else Rating.Again)

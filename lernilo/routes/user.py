@@ -14,7 +14,7 @@ def get_me(user: CurrentUser):
     return user
 
 
-@router.patch("/me")
+@router.patch("/me", response_model=UserPublic)
 def update_me(session: SessionDep, user: CurrentUser, user_update_data: UserUpdateMe):
     return user_update_me(session, user, user_update_data)
 

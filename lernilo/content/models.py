@@ -36,11 +36,14 @@ class SentenceDueCache(SQLModel, table=True):
 # ↑ is used by PolyFSRS
 # ↓ by course practicing
 
+class SupportedLanguage(SQLModel, table=True):
+    id: str = SQLField(primary_key=True)
+    name: str
+
+
 class Sentence(SQLModel, table=True):
     id: str = SQLField(primary_key=True)
     content: str
-
-    introduced_in: uuid.UUID = SQLField(foreign_key="unit.id")
 
 
 class Translation(SQLModel, table=True):
@@ -108,7 +111,7 @@ class FeedbackMessage(BaseMessage):
 
 
 class FinishMessage(BaseMessage):
-    type: Literal["finished"] = "finish"
+    type: Literal["finish"] = "finish"
 
 
 class UnitDoneMessage(BaseMessage):
@@ -151,7 +154,8 @@ class UnitPublic(UnitBase):
 
 
 class Unit(UnitBase, table=True):
-    id: uuid.UUID = SQLField(default_factory=uuid.uuid4, primary_key=True)
+    id: uuid.UUID = SQLField(default_factory=uuid.uuid4, primary_key=True, unique=True)
+    lang: str = SQLField(foreign_key="supportedlanguage.id", primary_key=True)
 
     new_tags: str = SQLField()
     new_sentences: str = SQLField()

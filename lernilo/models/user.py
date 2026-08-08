@@ -8,9 +8,10 @@ class UserBase(SQLModel):
     email: EmailStr = Field(unique=True, index=True, max_length=255)
     is_superuser: bool = False
     name: str | None = Field(None, max_length=255)
+    lang: str = Field("eng", foreign_key="supportedlanguage.id")
 
 
-# Created by admin (so is_superuser exists)
+# Created by admin => allow is_superuser field
 class UserCreate(UserBase):
     password: str = Field(min_length=8, max_length=255)
 
@@ -20,17 +21,20 @@ class UserSignup(SQLModel):
     email: EmailStr = Field(max_length=255)
     password: str = Field(min_length=8, max_length=128)
     name: str = Field(max_length=255)
+    lang: str = Field(foreign_key="supportedlanguage.id")
 
 
 # Admin access
 class UserUpdate(UserBase):
     email: EmailStr | None = Field(None, max_length=255)
     password: str | None = Field(None, min_length=8, max_length=255)
+    lang: str | None = Field(None, foreign_key="supportedlanguage.id")
 
 
 class UserUpdateMe(SQLModel):
     name: str | None = Field(None, max_length=255)
     email: EmailStr | None = Field(None, max_length=255)
+    lang: str | None = Field(None, foreign_key="supportedlanguage.id")
 
 
 class ChangePassword(SQLModel):

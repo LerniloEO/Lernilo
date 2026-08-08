@@ -21,12 +21,13 @@ def signup(
         email: Annotated[str, Option(prompt=True, callback=check_email)],
         password: Annotated[
             str, Option(prompt=True, confirmation_prompt=True, hide_input=True, callback=check_password)],
-        name: Annotated[str, Option(prompt=True, callback=check_name)]
+        name: Annotated[str, Option(prompt=True, callback=check_name)],
+        lang: Annotated[str, Option(prompt=True)] = "eng"
 ):
     """Sign up for a new account (no authentication required)."""
     session = load_session()
     r = requests.post(f"{session.base_url}/login/signup", json=dict(
-        password=password, email=email, name=name))
+        password=password, email=email, name=name, lang=lang))
     handle_response(r, print_user)
 
 
@@ -41,7 +42,8 @@ def get_me():
 @account.command("update", help="Update current user information")
 def update_me(
         name: Annotated[Optional[str], Option(callback=check_optional_name, help="New display name")] = None,
-        email: Annotated[Optional[str], Option(callback=check_optional_email, help="New email")] = None
+        email: Annotated[Optional[str], Option(callback=check_optional_email, help="New email")] = None,
+        lang: Annotated[Optional[str], Option(help="New language")] = None
 ):
     """Update the current user's information."""
     session = load_session()
@@ -51,6 +53,8 @@ def update_me(
         update_dict["name"] = name
     if email is not None:
         update_dict["email"] = email
+    if lang is not None:
+        update_dict["lang"] = lang
 
     check_update_dict(update_dict)
 

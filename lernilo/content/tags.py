@@ -8,7 +8,6 @@ _MORPHEME_TO_TAG = {
     WordPart.POS: "pos:",
     WordPart.CORRELATIVE_START: "correlative_start:",
     WordPart.CORRELATIVE_END: "correlative_end:",
-    WordPart.NAME: "name:"  # TODO: remove names?
 }
 
 
@@ -31,11 +30,16 @@ def get_tags_from_words(words: list[str], raise_error: bool = True, fallback=Non
                 raise UnparsableError(f"Failed to parse word {word}")
             if fallback is not None:
                 return fallback
+            continue
 
+        # TODO: if more than one option is found with the same len, use the one with the highest length difference
         for part, morpheme in min(options, key=len):
             tag_start = morpheme_to_tag(morpheme)
-            if tag_start:
+            if tag_start is not None:
                 tags.add(tag_start + part)
+
+    if not tags and fallback is not None:
+        return fallback
 
     return tags
 

@@ -45,7 +45,7 @@ def calc_tag_order(
                         affected += 1
 
             # Prefer tags with higher affected
-            if (affected, immediate) > (best_affected, best_immediate):
+            if immediate > 1 and (affected, immediate) > (best_affected, best_immediate):
                 best_immediate = immediate
                 best_affected = affected
                 best_tag = tag
