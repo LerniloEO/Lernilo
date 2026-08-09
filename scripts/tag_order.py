@@ -28,6 +28,7 @@ def calc_tag_order(
 
     remaining_tags = set(all_tags)
 
+    i = 0
     while remaining_tags:
         best_tag: str | None = None
         best_immediate = -1
@@ -45,7 +46,8 @@ def calc_tag_order(
                         affected += 1
 
             # Prefer tags with higher affected
-            if immediate > 1 and (affected, immediate) > (best_affected, best_immediate):
+            if ((immediate > 1 or (i > 10 and tag.startswith("correlative")))  # Temporary solution
+                    and (affected, immediate) > (best_affected, best_immediate)):
                 best_immediate = immediate
                 best_affected = affected
                 best_tag = tag
@@ -68,3 +70,5 @@ def calc_tag_order(
 
         for idx in newly_buildable:
             not_buildable.remove(idx)
+
+        i += 1

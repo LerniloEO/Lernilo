@@ -9,7 +9,7 @@ from lernilo.content.tags import get_tags_from_words
 
 def _load_raw_sentences() -> pd.DataFrame:
     sentences = pd.read_csv(
-        Path(__file__).parent / "resources/epo_sentences_detailed.tsv",
+        Path(__file__).parent / "resources/esperanto.tsv",
         sep="\t", quoting=3, encoding="utf-8",
         usecols=[0, 2]
     )

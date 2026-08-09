@@ -67,11 +67,6 @@ def main():
 
     tagged_sentences = load_tagged_sentences()
 
-    tag_count = len(set().union(*tagged_sentences["tags"].to_list()))
-    total_units = tag_count // NEW_TAGS_PER_UNIT + (1 if tag_count % NEW_TAGS_PER_UNIT != 0 else 0)
-
-    units = []
-
     with (Session(engine) as session):
         sentences = []
         sentence_ids = set()
@@ -94,11 +89,10 @@ def main():
         translation_links: list[SentenceTranslationLink] = []
 
         for lang, translation_name, translation_path in [
-            ("deu", "Deutsch", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Deutsch - 2026-04-21.tsv"),
-            ("por", "Português", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Portugiesisch - 2026-07-17.tsv"),
-            ("eng", "English", TRANSLATION_BASE_PATH / "Satzpaare Esperanto-Englisch - 2026-07-18.tsv")
+            ("deu", "Deutsch", TRANSLATION_BASE_PATH / "translations_german.tsv"),
+            ("por", "Português", TRANSLATION_BASE_PATH / "translations_portuguese.tsv"),
+            ("eng", "English", TRANSLATION_BASE_PATH / "translations_english.tsv")
         ]:
-
             with status("Loading translations..."):
                 translations = read_translations(translation_path)
 

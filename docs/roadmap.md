@@ -11,6 +11,7 @@
     * [x] language change option
     * [x] separate units for each language
         * [ ] option to switch
+* [ ] Update course generation
 * [ ] Add database migration
 * [ ] Add PastLessons
 * [ ] Make all code `async`
