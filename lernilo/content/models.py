@@ -22,8 +22,7 @@ class TagCard(SQLModel, table=True):
 
 
 class SentenceTag(SQLModel, table=True):
-    user_id: uuid.UUID = SQLField(primary_key=True)
-    sentence_key: str = SQLField(primary_key=True)
+    sentence_key: str = SQLField(primary_key=True, foreign_key="sentence.id")
     tag: str = SQLField(primary_key=True)
 
 

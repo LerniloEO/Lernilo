@@ -86,8 +86,7 @@ class SQLPolyFSRS:
         # Select all option_keys with their due date
         due_rows = session.exec(
             select(SentenceTag.sentence_key, func.min(TagCard.due))
-            .join(TagCard, (TagCard.user_id == SentenceTag.user_id) & (TagCard.tag == SentenceTag.tag))
-            .where(SentenceTag.user_id == self.user_id)
+            .join(TagCard, TagCard.tag == SentenceTag.tag)
             .where(SentenceTag.sentence_key.in_(option_keys))
             .group_by(SentenceTag.sentence_key)
         ).all()
@@ -115,7 +114,6 @@ class SQLPolyFSRS:
         with Session(self.engine) as session:
             option_keys = session.exec(
                 select(SentenceTag.sentence_key)
-                .where(SentenceTag.user_id == self.user_id)
                 .where(SentenceTag.tag.in_(tags))
                 .distinct()
             ).all()
@@ -135,7 +133,6 @@ class SQLPolyFSRS:
             existing_keys = set(
                 session.exec(
                     select(SentenceTag.sentence_key)
-                    .where(SentenceTag.user_id == self.user_id)
                     .where(SentenceTag.sentence_key.in_(option_keys))
                     .distinct()
                 ).all()
@@ -146,7 +143,6 @@ class SQLPolyFSRS:
                 if existing_keys:
                     session.exec(
                         delete(SentenceTag)
-                        .where(SentenceTag.user_id == self.user_id)
                         .where(SentenceTag.sentence_key.in_(existing_keys))
                     )
             else:
@@ -169,7 +165,7 @@ class SQLPolyFSRS:
                     session.add(TagCard(user_id=self.user_id, tag=tag, due=card.due, card_json=serialize_card(card)))
 
             session.add_all(
-                SentenceTag(user_id=self.user_id, sentence_key=option_key, tag=tag)
+                SentenceTag(sentence_key=option_key, tag=tag)
                 for option_key in keys_to_upsert
                 for tag in option_to_tags[option_key]
             )
