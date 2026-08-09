@@ -175,9 +175,9 @@ def get_past_lessons(session: Session, user: "User", n: int):
     return past_lessons
 
 
-def load_course(session: Session):
+def load_course(session: Session, lang: str = "eng"):
     return session.exec(
-        select(Unit).order_by(Unit.order_id)
+        select(Unit).where(Unit.lang == lang).order_by(Unit.order_id)
     ).all()
 
 
