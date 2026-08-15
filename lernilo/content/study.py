@@ -1,4 +1,5 @@
 import random
+from datetime import datetime, timezone, timedelta
 
 from fsrs import Rating
 from sqlalchemy import func
@@ -57,16 +58,16 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
 
     for tag in new_tags:
         card = poly_fsrs.get_or_create_card(session, tag)
-        print(tag, poly_fsrs.scheduler.get_card_retrievability(card))
-        min_retrievability = min(poly_fsrs.scheduler.get_card_retrievability(card), min_retrievability)
 
-    # TODO:
-    #  As of now, the retrievability of a card, which was reviewed for the first time in the last 24 hours, is always 1.
-    #  This means that even cards, the user couldn't remember at the beginning, will result in returning True.
-    #  This is currently fixed by only returning True if the retrievability is less than 1. Since it is not possible to
-    #  start complete a unit the same day it was first created, this is only a temporary solution.
+        retrievability = poly_fsrs.scheduler.get_card_retrievability(
+            card,
+            datetime.now(timezone.utc) + timedelta(days=2)
+        )
 
-    return 0.9 < min_retrievability  # < 1.0
+        print(tag, retrievability)
+        min_retrievability = min(retrievability, min_retrievability)
+
+    return 0.9 < min_retrievability < 1.0
 
 
 SENTENCES_PER_LESSON = 10
