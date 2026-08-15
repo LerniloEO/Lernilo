@@ -24,7 +24,7 @@ def get_tags_from_words(words: list[str], raise_error: bool = True, fallback=Non
 
     tags = set()
     for word in words:
-        options = disvortilo.parse_detailed(word)
+        options = disvortilo.parse_detailed(word, n=1)
         if not options:
             if raise_error:
                 raise UnparsableError(f"Failed to parse word {word}")
@@ -32,10 +32,7 @@ def get_tags_from_words(words: list[str], raise_error: bool = True, fallback=Non
                 return fallback
             continue
 
-        # TODO: if more than one option is found with the same len, use the one with the highest length difference
-        #  and if they both have the same length, keep the option, which has the longer part first
-        #  This could be integrated into Disvortilo with a new option "n"
-        for part, morpheme in min(options, key=len):
+        for part, morpheme in options[0]:
             tag_start = morpheme_to_tag(morpheme)
             if tag_start is not None:
                 tags.add(tag_start + part)
