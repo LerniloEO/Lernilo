@@ -2,7 +2,6 @@ import os
 from contextlib import contextmanager, asynccontextmanager
 
 import dotenv
-from fastapi import FastAPI
 from sqlmodel import create_engine, Session, SQLModel
 
 dotenv.load_dotenv()
@@ -16,9 +15,13 @@ if engine is None:
     raise EnvironmentError("'LERNILO_DB_URL' is missing!")
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+def create_metadata():
     SQLModel.metadata.create_all(engine)
+
+
+@asynccontextmanager
+async def lifespan(_):
+    create_metadata()
     yield
 
 

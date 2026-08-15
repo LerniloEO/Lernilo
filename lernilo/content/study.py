@@ -56,7 +56,7 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
     min_retrievability = 1
 
     for tag in new_tags:
-        card = poly_fsrs._get_or_create_card(session, tag)
+        card = poly_fsrs.get_or_create_card(session, tag)
         print(tag, poly_fsrs.scheduler.get_card_retrievability(card))
         min_retrievability = min(poly_fsrs.scheduler.get_card_retrievability(card), min_retrievability)
 
@@ -104,5 +104,4 @@ def practice(session: Session, user: User):
 
         yield is_correct
 
-        # TODO: since it can take a long time (> 5 sec.) this could be delayed as a background service.
         poly_fsrs.poly_review(sentence, Rating.Easy if is_correct else Rating.Again)

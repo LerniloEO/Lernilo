@@ -20,7 +20,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 def get_current_user(session: SessionDep, token: TokenDep) -> User:
     try:
         payload = TokenManager(get_session_context_manager).validate_token(token)
-    except (InvalidTokenError, ExpiredTokenError, SignatureVerificationError) as e:
+    except (InvalidTokenError, ExpiredTokenError, SignatureVerificationError):
         raise HTTPException(status_code=403, detail="Could not validate credentials")
 
     user = session.get(User, payload["sub"])

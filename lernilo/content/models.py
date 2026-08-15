@@ -26,10 +26,9 @@ class SentenceTag(SQLModel, table=True):
     tag: str = SQLField(primary_key=True)
 
 
-class SentenceDueCache(SQLModel, table=True):
+class LearnedSentence(SQLModel, table=True):
     user_id: uuid.UUID = SQLField(primary_key=True)
-    sentence_key: str = SQLField(primary_key=True, )
-    due_min: datetime = SQLField()
+    sentence_key: str = SQLField(primary_key=True)
 
 
 # ↑ is used by PolyFSRS
@@ -66,7 +65,7 @@ class SentenceTranslationLink(SQLModel, table=True):
 
 class CurrentUnit(SQLModel, table=True):
     user_id: uuid.UUID = SQLField(primary_key=True, foreign_key="user.id")
-    unit_id: uuid.UUID = SQLField(foreign_key="unit.id", unique=True)
+    unit_id: uuid.UUID = SQLField(foreign_key="unit.id")
 
 
 # Utils related to these models
@@ -181,7 +180,7 @@ def load_course(session: Session, lang: str = "eng"):
     ).all()
 
 
-def get_translation(session: Session, sentence: Sentence, lang: str) -> Translation:
+def get_translation(session: Session, sentence: Sentence, lang: str) -> Translation | None:
     translation = session.exec(
         select(Translation)
         .join(

@@ -33,6 +33,8 @@ def get_tags_from_words(words: list[str], raise_error: bool = True, fallback=Non
             continue
 
         # TODO: if more than one option is found with the same len, use the one with the highest length difference
+        #  and if they both have the same length, keep the option, which has the longer part first
+        #  This could be integrated into Disvortilo with a new option "n"
         for part, morpheme in min(options, key=len):
             tag_start = morpheme_to_tag(morpheme)
             if tag_start is not None:

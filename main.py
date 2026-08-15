@@ -30,15 +30,15 @@ def main(
 
 
 @app.command("generate-course", help="Generate the course and insert it into the database")
-def generate_course():
-    generate_course_main()
+def generate_course(verbose: bool = Option(False, "-v", "--verbose", help="Enable verbose mode")):
+    generate_course_main(verbose=verbose)
 
 
 @app.command("length", help="Count lines of code in a directory")
 def count_program_length(
         path: Path = Argument(Path.cwd(), help="Directory to inspect"),
         suffix: list[str] = Option(DEFAULT_SUFFIXES, "-s", "--suffix",
-                                          help="File suffix to include; repeat for multiple suffixes"),
+                                   help="File suffix to include; repeat for multiple suffixes"),
 ):
     list_grouped_file_lengths(path, suffix)
 

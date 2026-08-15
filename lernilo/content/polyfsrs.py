@@ -4,9 +4,9 @@ from collections.abc import Callable, Iterable
 
 from fsrs import Scheduler, Card, Rating
 from sqlalchemy import Engine
-from sqlmodel import Session, select, func, delete
+from sqlmodel import Session, select, func
 
-from .models import SchedulerState, TagCard, SentenceTag, SentenceDueCache, deserialize_card, serialize_card, Sentence
+from .models import SchedulerState, TagCard, SentenceTag, deserialize_card, serialize_card, Sentence, LearnedSentence
 from .tags import get_tags_from_sentence
 
 
@@ -51,7 +51,7 @@ class SQLPolyFSRS:
                 row.payload_json = payload_json
             session.commit()
 
-    def _get_or_create_card(self, session: Session, tag: str) -> Card:
+    def get_or_create_card(self, session: Session, tag: str) -> Card:
         row = session.get(TagCard, (self.user_id, tag))
         if row is None:
             card = Card()
@@ -76,101 +76,32 @@ class SQLPolyFSRS:
             row.due = card.due
             row.card_json = card_json
 
-    def _refresh_cache_for_option(self, session: Session, option_key: str):
-        self._refresh_cache_for_options(session, [option_key])
-
-    def _refresh_cache_for_options(self, session: Session, option_keys: Iterable[str]):
-        if not option_keys:
-            return
-
-        # Select all option_keys with their due date
-        due_rows = session.exec(
-            select(SentenceTag.sentence_key, func.min(TagCard.due))
-            .join(TagCard, TagCard.tag == SentenceTag.tag)
-            .where(SentenceTag.sentence_key.in_(option_keys))
-            .group_by(SentenceTag.sentence_key)
-        ).all()
-        if not due_rows:
-            return
-
-        existing_cache_rows = session.exec(
-            select(SentenceDueCache)
-            .where(SentenceDueCache.user_id == self.user_id)
-            .where(SentenceDueCache.sentence_key.in_(option_keys))
-        ).all()
-        existing_by_key = {row.sentence_key: row for row in existing_cache_rows}
-
-        for option_key, due_min in due_rows:
-            row = existing_by_key.get(option_key)
-            if row is None:
-                session.add(SentenceDueCache(user_id=self.user_id, sentence_key=option_key, due_min=due_min))
-            else:
-                row.due_min = due_min
-
-    def _refresh_cache_for_tags(self, tags: set[str]):
-        if not tags:
-            return
-
-        with Session(self.engine) as session:
-            option_keys = session.exec(
-                select(SentenceTag.sentence_key)
-                .where(SentenceTag.tag.in_(tags))
-                .distinct()
-            ).all()
-            self._refresh_cache_for_options(session, option_keys)
-            session.commit()
-
-    def register_options(self, options: Iterable[Sentence], force: bool = False):
+    def register_options(self, options: Iterable[Sentence]):
         with Session(self.engine) as session:
             option_to_tags: dict[str, set[str]] = {}
             for option in options:
                 option_to_tags[option.id] = set(self.splitter(option))
 
-            option_keys = set(option_to_tags)
-            if not option_keys:
-                return
+            all_tags = set().union(*option_to_tags.values())
 
-            existing_keys = set(
+            existing_tags = set(
                 session.exec(
-                    select(SentenceTag.sentence_key)
-                    .where(SentenceTag.sentence_key.in_(option_keys))
-                    .distinct()
+                    select(TagCard.tag)
+                    .where(TagCard.user_id == self.user_id)
                 ).all()
             )
 
-            if force:
-                keys_to_upsert = option_keys
-                if existing_keys:
-                    session.exec(
-                        delete(SentenceTag)
-                        .where(SentenceTag.sentence_key.in_(existing_keys))
-                    )
-            else:
-                keys_to_upsert = option_keys - existing_keys
+            new_tags = all_tags - existing_tags
 
-            if not keys_to_upsert:
-                return
-
-            all_tags = {tag for key in keys_to_upsert for tag in option_to_tags[key]}
-            if all_tags:
-                existing_tags = set(
-                    session.exec(
-                        select(TagCard.tag)
-                        .where(TagCard.user_id == self.user_id)
-                        .where(TagCard.tag.in_(all_tags))
-                    ).all()
-                )
-                for tag in all_tags - existing_tags:
-                    card = Card()
-                    session.add(TagCard(user_id=self.user_id, tag=tag, due=card.due, card_json=serialize_card(card)))
+            for tag in new_tags:
+                card = Card()
+                session.add(TagCard(user_id=self.user_id, tag=tag, due=card.due, card_json=serialize_card(card)))
 
             session.add_all(
-                SentenceTag(sentence_key=option_key, tag=tag)
-                for option_key in keys_to_upsert
-                for tag in option_to_tags[option_key]
+                LearnedSentence(user_id=self.user_id, sentence_key=option_key)
+                for option_key in option_to_tags
             )
 
-            self._refresh_cache_for_options(session, keys_to_upsert)
             session.commit()
 
     @property
@@ -178,13 +109,13 @@ class SQLPolyFSRS:
         with Session(self.engine) as session:
             count = session.exec(
                 select(func.count()).select_from(Sentence)
-                .join(SentenceDueCache, SentenceDueCache.sentence_key == Sentence.id)
-                .where(SentenceDueCache.user_id == self.user_id)
+                .join(LearnedSentence, LearnedSentence.sentence_key == Sentence.id)
+                .where(LearnedSentence.user_id == self.user_id)
             ).one()
             return count
 
     def _review_tag(self, session: Session, tag: str, rating: Rating):
-        card = self._get_or_create_card(session, tag)
+        card = self.get_or_create_card(session, tag)
         reviewed_card, log = self.scheduler.review_card(card, rating)
         self._save_card(session, tag, reviewed_card)
         self.review_logs.append(log)
@@ -197,36 +128,41 @@ class SQLPolyFSRS:
             session.commit()
 
         self._save_scheduler()
-        self._refresh_cache_for_tags(tags)
 
     def get_next_best(self, options: Iterable[Sentence] | None = None, n: int = 1):
-        if options is None:
-            query = (
-                select(Sentence)
-                .join(SentenceDueCache, SentenceDueCache.sentence_key == Sentence.id)
-                .where(SentenceDueCache.user_id == self.user_id)
-                .order_by(SentenceDueCache.due_min)
-                .limit(n)
+        weakest_tags = (
+            select(TagCard.tag, TagCard.due)
+            .where(TagCard.user_id == self.user_id)
+            .order_by(TagCard.due.asc())
+            .subquery()
+        )
+
+        statement = (
+            select(Sentence)
+            .join(SentenceTag, SentenceTag.sentence_key == Sentence.id)
+            .join(
+                LearnedSentence,
+                (LearnedSentence.sentence_key == Sentence.id)
+                & (LearnedSentence.user_id == self.user_id)
             )
-
-            with Session(self.engine) as session:
-                return session.exec(query).all()
-
-        else:
-            option_by_key = {option.id: option for option in options}
-            option_keys = set(option_by_key)
-
-            query = (
-                select(SentenceDueCache.sentence_key)
-                .where(SentenceDueCache.user_id == self.user_id)
-                .where(SentenceDueCache.sentence_key.in_(option_keys))
-                .order_by(SentenceDueCache.due_min)
-                .limit(n)
+            .join(
+                weakest_tags,
+                weakest_tags.c.tag == SentenceTag.tag
             )
-            with Session(self.engine) as session:
-                next_option_keys = session.exec(query).all()
+            .group_by(Sentence.id)
+            .order_by(
+                func.min(weakest_tags.c.due).asc(),
+                func.count().desc()
+            )
+            .limit(n)
+        )
 
-            return [option_by_key[option_key] for option_key in next_option_keys]
+        if options is not None:
+            option_by_key = {option.id for option in options}
+            statement = statement.where(Sentence.id.in_(option_by_key))
+
+        with Session(self.engine) as session:
+            return session.exec(statement).all()
 
 
 class LerniloPolyFSRS(SQLPolyFSRS):
