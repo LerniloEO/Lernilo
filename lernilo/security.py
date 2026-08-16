@@ -38,7 +38,6 @@ class TokenManager:
                 select(ValidRefreshToken).where(ValidRefreshToken.jti == refresh_token_jti)
             ).first()
             return refresh_token is not None
-            # return refresh_token_jti in {token.jti for token in self._all_valid_tokens()}
 
     def _mark_token_jti_as_valid(self, refresh_token_jti):
         with self.session_maker() as session:
