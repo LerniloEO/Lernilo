@@ -51,7 +51,3 @@ def load_tagged_sentences():
 
 if __name__ == '__main__':
     apply_tags(print_stats=True)
-
-# TODO: lists of not working words:
-#  ŝike is split into ŝi + ke -> when two options available, keep the one with the biggest length difference,
-#   additionally there is currently only one parsing option for it.

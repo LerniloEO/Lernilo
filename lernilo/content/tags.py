@@ -1,4 +1,4 @@
-from disvortilo import WordPart, Disvortilo, split_sentence
+from disvortilo import WordPart, Disvortilo, split_sentence, rank
 
 _MORPHEME_TO_TAG = {
     WordPart.PREFIX: "prefix:",
@@ -24,15 +24,16 @@ def get_tags_from_words(words: list[str], raise_error: bool = True, fallback=Non
 
     tags = set()
     for word in words:
-        options = disvortilo.parse_detailed(word, n=1)
-        if not options:
+        try:
+            options = rank(disvortilo.parse_detailed(word), n=1)[0]
+        except IndexError:
             if raise_error:
                 raise UnparsableError(f"Failed to parse word {word}")
             if fallback is not None:
                 return fallback
             continue
 
-        for part, morpheme in options[0]:
+        for part, morpheme in options:
             tag_start = morpheme_to_tag(morpheme)
             if tag_start is not None:
                 tags.add(tag_start + part)

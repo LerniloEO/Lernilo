@@ -6,7 +6,7 @@ requires-python = ">=3.13,<3.14"  # Why don't support 3.14 and 3.12?
 dependencies = [
     "bcrypt>=5.0.0",
     "bidict>=0.23.1",
-    "disvortilo>=0.8.0",
+    "disvortilo>=0.8.1",
     "fastapi>=0.124.4",
     "fastapi-throttle>=0.1.8",
     "fsrs>=6.3.0",
