@@ -1,74 +1,13 @@
 import random
-from datetime import datetime, timezone, timedelta
 
 from fsrs import Rating
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from .models import Sentence, CurrentUnit, Unit, Question, Translation, get_translation
+from .models import Question, Translation, get_translation
 from .polyfsrs import LerniloPolyFSRS
 from ..db import engine
 from ..models import User
-
-
-def introduce_sentences(session: Session, user: User, sentence_ids):
-    sentences = session.exec(select(Sentence).where(Sentence.id.in_(sentence_ids))).all()
-
-    poly_fsrs = LerniloPolyFSRS(user.id, engine)
-    poly_fsrs.register_options(sentences)
-
-
-def introduce_unit(session: Session, user: User, unit: Unit):
-    new_sentences = unit.new_sentences.split(",")
-    introduce_sentences(session, user, new_sentences)
-
-    if (current_unit := session.get(CurrentUnit, user.id)) is not None:
-        current_unit.unit_id = unit.id
-    else:
-        session.add(CurrentUnit(user_id=user.id, unit_id=unit.id))
-
-    session.commit()
-
-
-def introduce_next_unit(session: Session, user: User) -> bool:
-    """
-    Introduce the next unit
-
-    Returns:
-        Whether the course is finished.
-    """
-    current_unit = session.get(Unit, (session.get(CurrentUnit, user.id).unit_id, user.lang))
-    current_unit_order_id = current_unit.order_id
-
-    next_order_id = current_unit_order_id + 1
-    next_unit = session.exec(select(Unit).where(Unit.order_id == next_order_id, Unit.lang == user.lang)).first()
-    if next_unit is None:
-        return True
-
-    introduce_unit(session, user, next_unit)
-    return False
-
-
-def should_introduce_next_unit(session: Session, user: User) -> bool:
-    poly_fsrs = LerniloPolyFSRS(user.id, engine)
-    current_unit_id = session.get(CurrentUnit, user.id).unit_id
-    new_tags = session.get(Unit, (current_unit_id, user.lang)).new_tags.split(",")
-
-    min_retrievability = 1
-
-    for tag in new_tags:
-        card = poly_fsrs.get_or_create_card(session, tag)
-
-        retrievability = poly_fsrs.scheduler.get_card_retrievability(
-            card,
-            datetime.now(timezone.utc) + timedelta(days=2)
-        )
-
-        print(tag, retrievability)
-        min_retrievability = min(retrievability, min_retrievability)
-
-    return 0.9 < min_retrievability < 1.0
-
 
 SENTENCES_PER_LESSON = 10
 OPTIONS_PER_SENTENCE = 4

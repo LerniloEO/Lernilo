@@ -13,12 +13,8 @@ from ..content.models import (
     CurrentUnit,
     SupportedLanguage
 )
-from ..content.study import (
-    should_introduce_next_unit,
-    introduce_next_unit,
-    introduce_unit,
-    practice as practice_generator
-)
+from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
+from ..content.study import practice as practice_generator
 
 router = APIRouter(prefix="/course")
 

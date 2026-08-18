@@ -5,12 +5,13 @@
 * [x] Complete vocabulary management for both admins and normal users
 * [x] Add logout option
 * [x] FSRS integration
-* [ ] Add support for more languages
+* [x] Add support for more languages
     * [x] List of supported languages + API route
     * [x] language field in signup
     * [x] language change option
     * [x] separate units for each language
-        * [ ] option to switch
+        * [x] option to switch
+* [ ] Add sentence licenses with author name
 * [ ] Update course generation
 * [ ] Add database migration
 * [ ] Add PastLessons

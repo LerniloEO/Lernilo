@@ -16,9 +16,10 @@ class SchedulerState(SQLModel, table=True):
 
 class TagCard(SQLModel, table=True):
     user_id: uuid.UUID = SQLField(primary_key=True)
-    tag: str = SQLField(primary_key=True, )
+    tag: str = SQLField(primary_key=True)
     due: datetime = SQLField()
     card_json: str
+    new: bool = SQLField(False)
 
 
 class SentenceTag(SQLModel, table=True):

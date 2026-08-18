@@ -3,7 +3,7 @@ import uuid
 from collections.abc import Callable, Iterable
 
 from fsrs import Scheduler, Card, Rating
-from sqlalchemy import Engine
+from sqlalchemy import Engine, update
 from sqlmodel import Session, select, func
 
 from .models import SchedulerState, TagCard, SentenceTag, deserialize_card, serialize_card, Sentence, LearnedSentence
@@ -95,13 +95,35 @@ class SQLPolyFSRS:
 
             for tag in new_tags:
                 card = Card()
-                session.add(TagCard(user_id=self.user_id, tag=tag, due=card.due, card_json=serialize_card(card)))
+                session.add(
+                    TagCard(user_id=self.user_id, tag=tag, due=card.due, card_json=serialize_card(card), new=True)
+                )
 
+            option_keys = set(option_to_tags)
+            existing_learned_sentences = set(
+                session.exec(
+                    select(LearnedSentence.sentence_key)
+                    .where(
+                        LearnedSentence.user_id == self.user_id,
+                        LearnedSentence.sentence_key.in_(option_keys)
+                    )
+                ).all()
+            )
+            new_learned_sentences = option_keys - existing_learned_sentences
             session.add_all(
                 LearnedSentence(user_id=self.user_id, sentence_key=option_key)
-                for option_key in option_to_tags
+                for option_key in new_learned_sentences
             )
 
+            session.commit()
+
+    def mark_tags_as_old(self):
+        with Session(self.engine) as session:
+            session.exec(
+                update(TagCard)
+                .where(TagCard.user_id == self.user_id)
+                .values(new=False)
+            )
             session.commit()
 
     @property
@@ -113,6 +135,18 @@ class SQLPolyFSRS:
                 .where(LearnedSentence.user_id == self.user_id)
             ).one()
             return count
+
+    @property
+    def current_learning_tags(self):
+        with Session(self.engine) as session:
+            tags = session.exec(
+                select(TagCard.tag)
+                .where(
+                    TagCard.user_id == self.user_id,
+                    TagCard.new == True
+                )
+            ).all()
+            return tags
 
     def _review_tag(self, session: Session, tag: str, rating: Rating):
         card = self.get_or_create_card(session, tag)
