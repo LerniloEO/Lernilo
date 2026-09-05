@@ -1,26 +1,21 @@
-import itertools
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import batched
 from pathlib import Path
 
 import pandas as pd
-from sqlmodel import Session
+from langcodes import Language
+from sqlmodel import Session, insert
 from tqdm import tqdm
 
-from scripts.add_tags import load_tagged_sentences, apply_tags
+from scripts.add_tags import apply_tags
+from scripts.generate_translations import generate_translations
 from scripts.tag_order import calc_tag_order
 
-TRANSLATION_BASE_PATH = Path(__file__).parent / "resources"
-
-
-def read_translations(path: Path):
-    translations = pd.read_csv(
-        path, sep="\t", quoting=3, encoding="utf-8"
-    )
-    translations.columns = ["sentence_id", "sentence", "translation_id", "translation"]
-    return translations
-
+RESOURCE_BASE_PATH = Path(__file__).parent / "resources"
+SOURCE_PATH = RESOURCE_BASE_PATH / "source"
+TRANSLATION_BASE_PATH = RESOURCE_BASE_PATH / "translations"
 
 NEW_TAGS_PER_UNIT = 10
 
@@ -42,16 +37,21 @@ def status(desc: str = "Working..."):
     print("Done")
 
 
+def get_language_name(lang_code):
+    lang = Language.get(lang_code)
+    return lang.autonym(), lang.display_name()
+
+
 def generate_units(sentences):
     buildable_sentence_ids = set()
     all_tags = set()
 
     sentence_tag_list = sentences["tags"].to_list()
 
-    for new_tags in itertools.batched(calc_tag_order(sentence_tag_list), NEW_TAGS_PER_UNIT):
+    for new_tags in batched(calc_tag_order(sentence_tag_list), NEW_TAGS_PER_UNIT):
         all_tags.update(new_tags)
         updated_buildable_sentence_ids = set(
-            get_buildable_sentences(sentences, all_tags)["id"].to_list()
+            get_buildable_sentences(sentences, all_tags)["sentence_id"].to_list()
         )
         new_buildable_sentence_ids = updated_buildable_sentence_ids - buildable_sentence_ids
         buildable_sentence_ids = updated_buildable_sentence_ids
@@ -59,22 +59,70 @@ def generate_units(sentences):
         yield Unit(tags=new_tags, sentences=new_buildable_sentence_ids)
 
 
+def load_translation_links():
+    links = pd.read_csv(SOURCE_PATH / "links.csv", quoting=3, encoding="utf-8", sep="\t")
+    links.columns = ["from", "to"]
+    return links
+
+
+def read_translations(path: Path):
+    translations = pd.read_csv(
+        path, sep="\t", quoting=3, encoding="utf-8"
+    )
+    translations.columns = ["sentence_id", "sentence", "translation_id", "translation"]
+    return translations
+
+
+def load_translations():
+    for translation_path in TRANSLATION_BASE_PATH.glob("???.tsv"):
+        lang = translation_path.stem
+        yield lang, get_language_name(lang), read_translations(translation_path)
+
+
+def load_sentences():
+    sentences_detailed = pd.read_csv(SOURCE_PATH / "sentences_detailed.csv", quoting=3, encoding="utf-8",
+                                     sep="\t")
+    sentences_detailed.columns = ["sentence_id", "lang", "sentence", "author", "created", "modified"]
+    return sentences_detailed.drop(columns=["author", "created", "modified"])
+
+
+def create_deps(verbose=False):
+    """
+    Generate and write translations, and return the tagged sentences.
+
+    Returns:
+        tagged sentences
+
+    """
+    sentences = load_sentences()
+
+    for lang, translation in generate_translations(sentences, load_translation_links()):
+        translation.to_csv(
+            (TRANSLATION_BASE_PATH / str(lang)).with_suffix(".tsv"),
+            sep="\t",
+            index=False,
+            header=False
+        )
+
+    return apply_tags(sentences[sentences["lang"] == "epo"], print_stats=verbose).drop(columns=["lang"])
+
+
 def main(verbose: bool = False):
     from lernilo.db import engine, create_metadata
     from lernilo.content.models import Translation, SentenceTranslationLink, Unit as UnitDB, Sentence, \
         SupportedLanguage, SentenceTag
 
+    start_time = time.perf_counter()
+
     with status("Creating tables..."):
         create_metadata()
 
-    with status("Generating tags..."):
-        apply_tags()
-
-    tagged_sentences = load_tagged_sentences()
+    with status("Creating build dependencies..."):
+        tagged_sentences = create_deps()
 
     with (Session(engine) as session):
         sentences = []
-        sentence_ids = set()
+        sentence_ids: set[str] = set()
 
         sentence_tags = {}
 
@@ -101,35 +149,31 @@ def main(verbose: bool = False):
                 total=tag_batches + tag_batches_has_rest,
                 desc="Adding SentenceTags..."
         ):
-            session.add_all(
-                SentenceTag(sentence_key=key, tag=tag)
+            rows = [
+                {"sentence_key": key, "tag": tag}
                 for key, tags in batch
                 for tag in tags
-            )
+            ]
+            session.exec(insert(SentenceTag), params=rows)
             session.commit()
 
-        for lang, translation_name, translation_path in [
-            ("deu", "Deutsch", TRANSLATION_BASE_PATH / "translations_german.tsv"),
-            ("por", "Português", TRANSLATION_BASE_PATH / "translations_portuguese.tsv"),
-            ("eng", "English", TRANSLATION_BASE_PATH / "translations_english.tsv")
-        ]:
+        for lang, (translation_name, translation_display_name), translations in load_translations():
             translation_rows: list[Translation] = []
             translation_links: list[SentenceTranslationLink] = []
 
-            print(f"Processing {translation_name}...")
+            print()
+            print(f"Processing {translation_display_name} ({translation_name})...")
 
-            with status("Loading translations..."):
-                translations = read_translations(translation_path)
-
-            # Remove translations without sentences (due to newer translations)
+            # Remove translations without sentences
             translation_length_before = len(translations)
             translations = translations[translations["sentence_id"].astype(str).isin(sentence_ids)]
             if verbose:
                 print(f"Removed {translation_length_before - len(translations)} sentences without valid sentence IDs")
 
+            # Filter only sentences with translations
             sentence_count_before = len(tagged_sentences)
             used_sentence_ids = translations["sentence_id"].unique()
-            used_sentences = tagged_sentences[tagged_sentences["id"].isin(used_sentence_ids)]
+            used_sentences = tagged_sentences[tagged_sentences["sentence_id"].isin(used_sentence_ids)]
             if verbose:
                 print(f"Before {sentence_count_before} After {len(used_sentences)}")
 
@@ -186,7 +230,11 @@ def main(verbose: bool = False):
             session.add_all(translation_links)
             session.commit()
 
-            print()
+    took = time.perf_counter() - start_time
+    took_minutes = int(took // 60)
+    took_seconds = took % 60
+    print()
+    print(f"Finished in {took_minutes} minutes and {took_seconds:.2f} seconds")
 
 
 if __name__ == '__main__':

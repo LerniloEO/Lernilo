@@ -1,6 +1,8 @@
 from collections import defaultdict
 from typing import Iterator
 
+CORRELATIVES_ALLOWED_STEP = 10
+
 
 def calc_tag_order(
         sentence_tags_list: list[frozenset[str]],
@@ -20,55 +22,23 @@ def calc_tag_order(
         for tag in tags:
             tag_to_sentences[tag].add(i)
 
-    # Mutable remaining tags per sentence
-    remaining_tags_per_sentence: list[set[str]] = [set(tags) for tags in sentence_tags_list]
+    tags_by_num_sentences = defaultdict(set)
+    for tag, sentences in tag_to_sentences.items():
+        tags_by_num_sentences[len(sentences)].add(tag)
 
-    # All indexes of not yet buildable sentences
-    not_buildable = set(range(len(sentence_tags_list)))
+    yielded_tags = 0
+    pending_tags = []
 
-    remaining_tags = set(all_tags)
+    for _, tags in sorted(tags_by_num_sentences.items(), reverse=True):
+        for tag in tags:
+            if yielded_tags < CORRELATIVES_ALLOWED_STEP and tag.startswith("correlative"):
+                pending_tags.append(tag)
+                continue
 
-    i = 0
-    while remaining_tags:
-        best_tag: str | None = None
-        best_immediate = -1
-        best_affected = -1
+            yield tag
+            yielded_tags += 1
 
-        for tag in remaining_tags:
-            immediate = 0
-            affected = 0
-            for idx in tag_to_sentences[tag]:
-                if idx in not_buildable:
-                    remaining = remaining_tags_per_sentence[idx]
-                    if remaining == {tag}:
-                        immediate += 1
-                    elif tag in remaining and len(remaining) > 1:
-                        affected += 1
-
-            # Prefer tags with higher affected
-            if ((immediate > 1 or (i > 10 and tag.startswith("correlative")))  # Temporary solution
-                    and (affected, immediate) > (best_affected, best_immediate)):
-                best_immediate = immediate
-                best_affected = affected
-                best_tag = tag
-
-        if best_tag is None:
-            # No tag helps any remaining sentence; yield the rest in any order.
-            for tag in sorted(remaining_tags):
-                yield tag
-            break
-
-        yield best_tag
-        remaining_tags.remove(best_tag)
-
-        newly_buildable = []
-        for idx in tag_to_sentences[best_tag]:
-            if idx in not_buildable:
-                remaining_tags_per_sentence[idx].discard(best_tag)
-                if not remaining_tags_per_sentence[idx]:
-                    newly_buildable.append(idx)
-
-        for idx in newly_buildable:
-            not_buildable.remove(idx)
-
-        i += 1
+            if yielded_tags >= CORRELATIVES_ALLOWED_STEP:
+                yield from pending_tags
+                yielded_tags += len(pending_tags)
+                pending_tags.clear()
