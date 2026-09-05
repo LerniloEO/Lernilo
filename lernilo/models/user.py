@@ -1,7 +1,7 @@
 import uuid
 
 from pydantic import EmailStr
-from sqlmodel import Field, SQLModel, Relationship
+from sqlmodel import Field, SQLModel
 
 
 class UserBase(SQLModel):
@@ -45,7 +45,6 @@ class ChangePassword(SQLModel):
 class User(UserBase, table=True):
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     hashed_password: str
-    past_lessons: list["PastLesson"] = Relationship(back_populates="user")
 
 
 # To be returned via API
@@ -56,7 +55,3 @@ class UserPublic(UserBase):
 class UsersPublic(SQLModel):
     users: list[UserPublic]
     count: int
-
-
-# Avoid circular imports
-from ..content.models import PastLesson

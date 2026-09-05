@@ -14,7 +14,7 @@
 * [ ] Add sentence licenses with author name
 * [ ] Update course generation
 * [ ] Add database migration
-* [ ] Add PastLessons
+* [ ] Add visible course path with already finished lessons
 * [ ] Make all code `async`
 
 ## Users

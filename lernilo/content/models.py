@@ -6,7 +6,7 @@ from typing import Literal, Any, Annotated
 from fsrs import Card
 from pydantic import BaseModel, Field
 from sqlalchemy import ForeignKeyConstraint, func
-from sqlmodel import SQLModel, Field as SQLField, Relationship, Session, select
+from sqlmodel import SQLModel, Field as SQLField, Session, select
 
 
 class SchedulerState(SQLModel, table=True):
@@ -132,17 +132,6 @@ class Question(BaseModel):
         return answer == self.correct
 
 
-class PastLesson(SQLModel, table=True):
-    id: uuid.UUID = SQLField(primary_key=True)
-    user_id: uuid.UUID = SQLField(foreign_key="user.id", primary_key=True)
-    user: "User" = Relationship(back_populates="past_lessons")
-    unit_id: uuid.UUID = SQLField(foreign_key="unit.id")
-    unit: "Unit" = Relationship()
-
-    name: str = SQLField()
-    order_id: int = SQLField(index=True)
-
-
 class UnitBase(SQLModel):
     order_id: int
     name: str
@@ -160,25 +149,15 @@ class Unit(UnitBase, table=True):
     new_sentences: str = SQLField()
 
 
-class CourseStructurePublic(SQLModel):
-    course: list[UnitPublic]
-    past_lessons: list[PastLesson]
-
-
-def get_past_lessons(session: Session, user: "User", n: int):
-    past_lessons = session.exec(
-        select(PastLesson)
-        .where(PastLesson.user_id == user.id)
-        .order_by(PastLesson.order_id)
-        .limit(n)
-    ).all()
-    return past_lessons
-
-
 def load_course(session: Session, lang: str = "eng"):
     return session.exec(
         select(Unit).where(Unit.lang == lang).order_by(Unit.order_id)
     ).all()
+
+
+def load_languages(session: Session):
+    languages = session.exec(select(SupportedLanguage)).all()
+    return languages
 
 
 def get_translation(session: Session, sentence: Sentence, lang: str) -> Translation | None:
@@ -198,6 +177,4 @@ def get_translation(session: Session, sentence: Sentence, lang: str) -> Translat
     ).first()
     return translation
 
-
 # Avoid circular imports
-from ..models.user import User

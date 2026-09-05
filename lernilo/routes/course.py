@@ -3,35 +3,17 @@ from sqlmodel import select
 from starlette.websockets import WebSocket
 
 from .deps import SessionDep, get_current_user_ws, CurrentUserWS
-from ..content.models import (
-    FinishMessage,
-    QuestionMessage,
-    AnswerMessage,
-    FeedbackMessage,
-    UnitDoneMessage,
-    Unit,
-    CurrentUnit,
-    SupportedLanguage
-)
+from ..content.models import load_languages, FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, \
+    UnitDoneMessage, Unit, CurrentUnit
 from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
 from ..content.study import practice as practice_generator
 
 router = APIRouter(prefix="/course")
 
 
-# add language. This is currently not being used.
-# @router.get("/structure", response_model=CourseStructurePublic)
-# def get_course(session: SessionDep, user: CurrentUser, n: int = Query(100, le=1000)):
-#     return {
-#         "course": load_course(session),
-#         "past_lessons": get_past_lessons(session, user, n)
-#     }
-
-
 @router.get("/languages")
 def get_languages(session: SessionDep):
-    languages = session.exec(select(SupportedLanguage)).all()
-    return languages
+    return load_languages(session)
 
 
 @router.websocket("/practice", dependencies=[Depends(get_current_user_ws)])
