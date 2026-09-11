@@ -29,6 +29,7 @@ dependencies = [
     "websockets>=16.0",
     "rich>=14.2.0",
     "langcodes[data]>=3.5.1",
+    "rapidfuzz>=3.14.6",
 ]
 
 [dependency-groups]

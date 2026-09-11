@@ -1,3 +1,4 @@
+import enum
 import json
 import uuid
 from datetime import datetime
@@ -5,6 +6,7 @@ from typing import Literal, Any, Annotated
 
 from fsrs import Card
 from pydantic import BaseModel, Field
+from rapidfuzz import fuzz
 from sqlalchemy import ForeignKeyConstraint, func
 from sqlmodel import SQLModel, Field as SQLField, Session, select
 
@@ -92,7 +94,7 @@ class QuestionMessage(BaseMessage):
 
     question_id: int
     total: int
-    payload: "Question"
+    payload: "QUESTION_TYPES"
 
 
 class AnswerMessage(BaseMessage):
@@ -108,6 +110,8 @@ class FeedbackMessage(BaseMessage):
     question_id: int
     correct: bool
 
+    correct_answer: Any
+
 
 class FinishMessage(BaseMessage):
     type: Literal["finish"] = "finish"
@@ -120,6 +124,13 @@ class UnitDoneMessage(BaseMessage):
 
 
 class Question(BaseModel):
+    type: str
+
+    def is_correct(self, answer: Any) -> bool:
+        pass
+
+
+class MultipleChoiceQuestion(Question):
     type: Literal["multiple_choice"] = "multiple_choice"
 
     question: str
@@ -130,6 +141,31 @@ class Question(BaseModel):
     def is_correct(self, answer: Any):
         answer = int(answer)
         return answer == self.correct
+
+
+class WordMissingQuestion(Question):
+    type: Literal["word_missing"] = "word_missing"
+
+    question: str
+    text_parts: list[str]
+
+    correct: Annotated[str, Field(exclude=True)]
+
+    def is_correct(self, answer: Any) -> bool:
+        answer = str(answer).lower().strip()
+        correct = self.correct.lower()
+
+        ratio = fuzz.ratio(answer, correct)
+
+        return ratio >= 75  # Allow 1/4 of all characters to be wrong
+
+
+QUESTION_TYPES = MultipleChoiceQuestion | WordMissingQuestion
+
+
+class QuestionType(enum.Enum):
+    MULTIPLE_CHOICE = enum.auto()
+    WORD_MISSING = enum.auto()
 
 
 class UnitBase(SQLModel):

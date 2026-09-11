@@ -38,8 +38,10 @@ async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserW
         answer = AnswerMessage.model_validate(await websocket.receive_json())
         assert answer.question_id == i
 
-        is_correct = generator.send(answer.answer)
-        await websocket.send_json(FeedbackMessage(question_id=i, correct=is_correct).model_dump())
+        is_correct, correct_answer = generator.send(answer.answer)
+        await websocket.send_json(
+            FeedbackMessage(question_id=i, correct=is_correct, correct_answer=correct_answer).model_dump()
+        )
 
     if should_introduce_next_unit(session=session, user=user):
         course_finished = introduce_next_unit(session, user)

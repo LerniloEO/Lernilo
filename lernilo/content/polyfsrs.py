@@ -148,6 +148,16 @@ class SQLPolyFSRS:
             ).all()
             return tags
 
+    def weakest_tag(self, sentence: Sentence):
+        with Session(self.engine) as session:
+            return session.exec(
+                select(TagCard.tag)
+                .join(SentenceTag, SentenceTag.sentence_key == sentence.id)
+                .where(TagCard.tag == SentenceTag.tag)
+                .order_by(TagCard.due.asc())
+                .limit(1)
+            ).first()
+
     def _review_tag(self, session: Session, tag: str, rating: Rating):
         card = self.get_or_create_card(session, tag)
         reviewed_card, log = self.scheduler.review_card(card, rating)

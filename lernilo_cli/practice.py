@@ -29,12 +29,19 @@ def ask_question(index, total, payload):
 
             while True:
                 answer = input(">>> ")
-                if not raises_error(lambda: int(answer), (ValueError,)) and 0 < int(answer) <= len(options):
+                if not raises_error(lambda: int(answer), ValueError) and 0 < int(answer) <= len(options):
                     break
 
                 print("Please retry:")
 
             return int(answer) - 1
+
+        case {"type": "word_missing", "question": question, "text_parts": text_parts}:
+            print(question)
+            print("_____".join(text_parts))
+
+            answer = input(">>> ")
+            return answer
 
         case _:
             raise TypeError(f"Invalid question: {payload}")
@@ -50,11 +57,15 @@ async def _connect_and_receive(ws_url: str, headers: dict[str, str], timeout: in
 
                 match message:
                     case {"type": "question", "question_id": question_id, "total": total, "payload": payload}:
+                        print()
                         answer = ask_question(question_id, total, payload)
                         await ws.send(json.dumps({"type": "answer", "question_id": question_id, "answer": answer}))
 
-                    case {"type": "feedback", "question_id": question_id, "correct": correct}:
-                        print("Correct!" if correct else "Incorrect.")
+                    case {"type": "feedback", "correct": correct, "correct_answer": correct_answer}:  # question_id
+                        if correct:
+                            print("Correct!")
+                        else:
+                            print(f"Incorrect. Correct: {correct_answer}")
 
                     case {"type": "finish"}:
                         pass
