@@ -8,10 +8,13 @@ _MORPHEME_TO_TAG = {
     WordPart.POS: "pos:",
     WordPart.CORRELATIVE_START: "correlative_start:",
     WordPart.CORRELATIVE_END: "correlative_end:",
-}
+}  # Do not include numbers (digits) and names, since both of them are not unique to a language
 
 
 def morpheme_to_tag(morpheme: WordPart):
+    if morpheme & (WordPart.PREFIX | WordPart.SUFFIX | WordPart.ROOT):
+        return "root:"
+
     return _MORPHEME_TO_TAG.get(morpheme, None)
 
 
