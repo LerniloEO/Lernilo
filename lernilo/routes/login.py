@@ -33,13 +33,14 @@ def signup(*, session: SessionDep, user_in: UserSignup):
 
 @router.post("/change-password", dependencies=[Depends(RATE_LIMITER_RESET_PASSWORD)])
 def change_password(*, session: SessionDep, password_change: ChangePassword, user: CurrentUser):
-    # TODO: WARNING: tokens are not invalidated on password reset!
     if verify_password(password_change.current_password, user.hashed_password):
         user.hashed_password = get_password_hash(password_change.new_password)
 
         session.add(user)
         session.commit()
         session.refresh(user)
+
+        TokenManager(get_session_context_manager).invalidate_all_refresh_tokens(user.id)
     else:
         raise HTTPException(400, "Invalid password!")
 
@@ -50,7 +51,7 @@ def basic_login(session: Session, form_data: OAuth2PasswordRequestForm) -> tuple
         raise HTTPException(status_code=400, detail="Incorrect email or password")
 
     token_manager = TokenManager(get_session_context_manager)
-    refresh_token = token_manager.create_refresh_token(str(user.id))
+    refresh_token = token_manager.create_refresh_token(user.id)
     access_token = token_manager.create_access_token(refresh_token)
 
     return access_token, refresh_token

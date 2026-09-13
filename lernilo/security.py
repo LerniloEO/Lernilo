@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import bcrypt
 from jwt_manager import JWTManager, InvalidTokenError
-from sqlmodel import Session, select
+from sqlmodel import Session, select, delete
 
 from .db import SECRET_KEY
 from .models import ValidRefreshToken
@@ -39,9 +39,9 @@ class TokenManager:
             ).first()
             return refresh_token is not None
 
-    def _mark_token_jti_as_valid(self, refresh_token_jti):
+    def _mark_token_jti_as_valid(self, refresh_token_jti, user):
         with self.session_maker() as session:
-            session.add(ValidRefreshToken(jti=refresh_token_jti))
+            session.add(ValidRefreshToken(jti=refresh_token_jti, user_id=user))
             session.commit()
 
     def _mark_token_jti_as_invalid(self, refresh_token_jti):
@@ -60,11 +60,11 @@ class TokenManager:
             {"sub": payload["sub"], "jti": str(uuid.uuid4())}, SECRET_KEY, self.ACCESS_TOKEN_EXPIRATION
         )
 
-    def create_refresh_token(self, user: str):
+    def create_refresh_token(self, user: uuid.UUID):
         jti = str(uuid.uuid4())
-        self._mark_token_jti_as_valid(jti)
+        self._mark_token_jti_as_valid(jti, user)
         return JWTManager.create_token(
-            {"type": "refresh", "sub": user, "jti": jti}, SECRET_KEY, self.REFRESH_TOKEN_EXPIRATION
+            {"type": "refresh", "sub": str(user), "jti": jti}, SECRET_KEY, self.REFRESH_TOKEN_EXPIRATION
         )
 
     # Validation
@@ -87,3 +87,11 @@ class TokenManager:
     def logout(self, refresh_token):
         jti = self.validate_refresh_token(refresh_token)["jti"]
         self._mark_token_jti_as_invalid(jti)
+
+    def invalidate_all_refresh_tokens(self, user: uuid.UUID):
+        with self.session_maker() as session:
+            session.exec(
+                delete(ValidRefreshToken)
+                .where(ValidRefreshToken.user_id == user)
+            )
+            session.commit()
