@@ -158,6 +158,7 @@ class WordMissingQuestion(Question):
 
     question: str
     text_parts: list[str]
+    capitalized: bool
 
     correct: Annotated[str, Field(exclude=True)]
 

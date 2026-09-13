@@ -90,7 +90,8 @@ def practice(session: Session, user: User):
                 question = WordMissingQuestion(
                     question=translation.content,
                     text_parts=list(split_sentence_at_word(sentence.content, split_word)),
-                    correct=split_word
+                    correct=split_word,
+                    capitalized=split_word[0].isupper()
                 )
 
             case _:
