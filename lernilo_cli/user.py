@@ -1,7 +1,9 @@
 from typing import Annotated, Optional
 
 import requests
-from typer import Typer, Option, Exit
+from rich import print as rich_print
+from rich.tree import Tree
+from typer import Typer, Option, Exit, Argument
 
 from .shared import print_user, handle_response, check_update_dict, load_session
 from .validators import (
@@ -99,6 +101,27 @@ def delete_me(
         print("Account deleted successfully.")
         raise Exit()
     handle_response(r, lambda _: None)
+
+
+@practice.command("sentence")
+def print_sentence_information(
+        sentence_id: Annotated[str, Argument(help="Sentence ID")],
+):
+    def print_information(sentence):
+        tree = Tree(f"[green]{sentence["content"]}[/] by [red]{sentence["author"]}[/]")
+
+        for translation in sentence["translations"]:
+            tree.add(
+                f"[blue]{translation["lang"]}[/]"
+                f" [green]{translation["content"]}[/]"
+                f" by [red]{translation["author"]}[/]"
+            )
+
+        rich_print(tree)
+
+    session = load_session()
+    r = session.get("/course/sentence", params={"sentence_id": sentence_id})
+    handle_response(r, print_information)
 
 
 @practice.command("run", help="Start an interactive practice session.")

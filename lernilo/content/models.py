@@ -37,20 +37,30 @@ class LearnedSentence(SQLModel, table=True):
 # ↑ is used by PolyFSRS
 # ↓ by course practicing
 
+class SentenceBase(SQLModel):
+    content: str
+    author: str
+
+
+class Sentence(SentenceBase, table=True):
+    id: str = SQLField(primary_key=True)
+
+
+class SentencePublic(SentenceBase):
+    id: str
+    translations: list["Translation"]
+
+
 class SupportedLanguage(SQLModel, table=True):
     id: str = SQLField(primary_key=True)
     name: str
-
-
-class Sentence(SQLModel, table=True):
-    id: str = SQLField(primary_key=True)
-    content: str
 
 
 class Translation(SQLModel, table=True):
     id: str = SQLField(primary_key=True)
     lang: str = SQLField(primary_key=True)
     content: str
+    author: str
 
 
 class SentenceTranslationLink(SQLModel, table=True):
@@ -213,4 +223,15 @@ def get_translation(session: Session, sentence: Sentence, lang: str) -> Translat
     ).first()
     return translation
 
-# Avoid circular imports
+
+def get_all_translations(session: Session, sentence: Sentence):
+    return session.exec(
+        select(Translation)
+        .join(
+            SentenceTranslationLink,
+            SentenceTranslationLink.translation_id == Translation.id
+        )
+        .where(
+            SentenceTranslationLink.sentence_id == sentence.id,
+        )
+    ).all()

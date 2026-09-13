@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import select
 from starlette.websockets import WebSocket
 
 from .deps import SessionDep, get_current_user_ws, CurrentUserWS
-from ..content.models import load_languages, FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, \
-    UnitDoneMessage, Unit, CurrentUnit
+from ..content.models import get_all_translations, Sentence, load_languages, FinishMessage, \
+    QuestionMessage, AnswerMessage, FeedbackMessage, UnitDoneMessage, Unit, CurrentUnit, SentencePublic
 from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
 from ..content.study import practice as practice_generator
 
@@ -14,6 +14,22 @@ router = APIRouter(prefix="/course")
 @router.get("/languages")
 def get_languages(session: SessionDep):
     return load_languages(session)
+
+
+@router.get("/sentence")
+def get_sentence_information(session: SessionDep, sentence_id: str, include_translations: bool = False):
+    sentence = session.get(Sentence, str(sentence_id))
+    if sentence is None:
+        raise HTTPException(status_code=400, detail=f"No sentence with id '{sentence_id}'")
+
+    translations = get_all_translations(session, sentence) if include_translations else []
+
+    return SentencePublic(
+        id=sentence_id,
+        content=sentence.content,
+        author=sentence.author,
+        translations=translations
+    )
 
 
 @router.websocket("/practice", dependencies=[Depends(get_current_user_ws)])

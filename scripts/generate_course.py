@@ -69,7 +69,7 @@ def read_translations(path: Path):
     translations = pd.read_csv(
         path, sep="\t", quoting=3, encoding="utf-8"
     )
-    translations.columns = ["sentence_id", "sentence", "translation_id", "translation"]
+    translations.columns = ["sentence_id", "sentence", "translation_id", "translation", "translation_author"]
     return translations
 
 
@@ -83,10 +83,10 @@ def load_sentences():
     sentences_detailed = pd.read_csv(SOURCE_PATH / "sentences_detailed.csv", quoting=3, encoding="utf-8",
                                      sep="\t")
     sentences_detailed.columns = ["sentence_id", "lang", "sentence", "author", "created", "modified"]
-    return sentences_detailed.drop(columns=["author", "created", "modified"])
+    return sentences_detailed.drop(columns=["created", "modified"])
 
 
-def create_deps(verbose=False):
+def create_deps(verbose=False, create_translations: bool = True):
     """
     Generate and write translations, and return the tagged sentences.
 
@@ -96,13 +96,14 @@ def create_deps(verbose=False):
     """
     sentences = load_sentences()
 
-    for lang, translation in generate_translations(sentences, load_translation_links()):
-        translation.to_csv(
-            (TRANSLATION_BASE_PATH / str(lang)).with_suffix(".tsv"),
-            sep="\t",
-            index=False,
-            header=False
-        )
+    if create_translations:
+        for lang, translation in generate_translations(sentences, load_translation_links()):
+            translation.to_csv(
+                (TRANSLATION_BASE_PATH / str(lang)).with_suffix(".tsv"),
+                sep="\t",
+                index=False,
+                header=False
+            )
 
     return apply_tags(sentences[sentences["lang"] == "epo"], print_stats=verbose).drop(columns=["lang"])
 
@@ -126,13 +127,13 @@ def main(verbose: bool = False):
 
         sentence_tags = {}
 
-        for i, (id_, sentence, tags) in tqdm(
+        for i, (id_, sentence, author, tags) in tqdm(
                 tagged_sentences.iterrows(),
                 total=len(tagged_sentences),
                 desc="Adding sentences"
         ):
             sentences.append(
-                Sentence(id=str(id_), content=sentence)
+                Sentence(id=str(id_), content=sentence, author=author)
             )
             sentence_ids.add(str(id_))
             sentence_tags[str(id_)] = tags
@@ -212,7 +213,8 @@ def main(verbose: bool = False):
                         Translation(
                             id=str(row.translation_id),
                             content=row.translation,
-                            lang=lang
+                            lang=lang,
+                            author=str(row.translation_author)
                         )
                     )
                     seen_translation_ids.add(row.translation_id)
