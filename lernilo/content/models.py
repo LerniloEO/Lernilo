@@ -48,7 +48,7 @@ class Sentence(SentenceBase, table=True):
 
 class SentencePublic(SentenceBase):
     id: str
-    translations: list["Translation"]
+    translations: list["Translation"] = Field([])
 
 
 class SupportedLanguage(SQLModel, table=True):
@@ -94,6 +94,15 @@ def serialize_card(card: Card) -> str:
 
 # Models for course structure and practice
 
+class ContentInformationDetailed(BaseModel):
+    sentences: list[SentencePublic]
+    translations: list[Translation]
+
+
+class ContentInformation(BaseModel):
+    sentence_ids: list[str]
+    translation_ids: list[str]
+
 
 class BaseMessage(BaseModel):
     type: str
@@ -135,6 +144,7 @@ class UnitDoneMessage(BaseMessage):
 
 class Question(BaseModel):
     type: str
+    content_information: ContentInformation
 
     def is_correct(self, answer: Any) -> bool:
         pass

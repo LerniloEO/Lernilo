@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, WebSocketException, status
+from fastapi.params import Query
 from sqlmodel import select
 from starlette.websockets import WebSocket
 
 from .deps import SessionDep, get_current_user_ws, CurrentUserWS
-from ..content.models import get_all_translations, Sentence, load_languages, FinishMessage, \
-    QuestionMessage, AnswerMessage, FeedbackMessage, UnitDoneMessage, Unit, CurrentUnit, SentencePublic
+from ..content.models import ContentInformationDetailed, Sentence, load_languages, FinishMessage, QuestionMessage, \
+    AnswerMessage, FeedbackMessage, UnitDoneMessage, Unit, CurrentUnit, Translation
 from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
 from ..content.study import practice as practice_generator
 
@@ -16,20 +19,27 @@ def get_languages(session: SessionDep):
     return load_languages(session)
 
 
-@router.get("/sentence")
-def get_sentence_information(session: SessionDep, sentence_id: str, include_translations: bool = False):
-    sentence = session.get(Sentence, str(sentence_id))
-    if sentence is None:
-        raise HTTPException(status_code=400, detail=f"No sentence with id '{sentence_id}'")
+@router.get("/content-information")
+def get_content_information(
+        session: SessionDep,
+        sentence_ids: Annotated[list[str] | None, Query()] = None,
+        translation_ids: Annotated[list[str] | None, Query()] = None
+):
+    """Returns all sentences and translations with the given IDs. Only sentences with the given IDs are returned!"""
+    sentence_ids = sentence_ids or []
+    translation_ids = translation_ids or []
 
-    translations = get_all_translations(session, sentence) if include_translations else []
+    sentences = session.exec(
+        select(Sentence)
+        .where(Sentence.id.in_(sentence_ids))
+    ).all()
 
-    return SentencePublic(
-        id=sentence_id,
-        content=sentence.content,
-        author=sentence.author,
-        translations=translations
-    )
+    translations = session.exec(
+        select(Translation)
+        .where(Translation.id.in_(translation_ids))
+    ).all()
+
+    return ContentInformationDetailed(sentences=sentences, translations=translations)
 
 
 @router.websocket("/practice", dependencies=[Depends(get_current_user_ws)])
@@ -37,8 +47,9 @@ async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserW
     await websocket.accept()
 
     if session.get(CurrentUnit, user.id) is None:
-        first_unit = session.exec(select(Unit).where(Unit.order_id == 0, Unit.lang == user.lang)).one()
-        assert first_unit is not None, "Invalid course: no unit with order id 0"
+        first_unit = session.exec(select(Unit).where(Unit.order_id == 0, Unit.lang == user.lang)).one_or_none()
+        if first_unit is None:
+            raise WebSocketException(code=status.WS_1011_INTERNAL_ERROR, reason="Invalid course")
 
         introduce_unit(session, user, first_unit)
 

@@ -11,7 +11,9 @@
     * [x] language change option
     * [x] separate units for each language
         * [x] option to switch
-* [ ] Add sentence licenses with author name
+* [x] Add sentence licenses with author name
+    * [x] Author names
+    * [ ] Licences
 * [ ] Update course generation
 * [ ] Add database migration
 * [ ] Add visible course path with already finished lessons

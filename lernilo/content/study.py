@@ -6,7 +6,8 @@ from fsrs import Rating
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from .models import MultipleChoiceQuestion, Translation, get_translation, QuestionType, WordMissingQuestion
+from .models import MultipleChoiceQuestion, Translation, get_translation, QuestionType, WordMissingQuestion, \
+    ContentInformation
 from .polyfsrs import LerniloPolyFSRS
 from .tags import get_tags_from_words
 from ..db import engine
@@ -16,13 +17,15 @@ SENTENCES_PER_LESSON = 10
 OPTIONS_PER_SENTENCE = 4
 
 
-def get_random_translations(session: Session, n: int, lang, invalid_id):
-    return session.exec(
-        select(Translation)
-        .where(Translation.id != invalid_id, Translation.lang == lang)
-        .order_by(func.random())
-        .limit(n)
-    ).all()
+def get_random_translations(session: Session, n: int, lang, invalid_id) -> list[Translation]:
+    return list(
+        session.exec(
+            select(Translation)
+            .where(Translation.id != invalid_id, Translation.lang == lang)
+            .order_by(func.random())
+            .limit(n)
+        ).all()
+    )
 
 
 def split_sentence_at_word(sentence, split_word):
@@ -63,18 +66,28 @@ def practice(session: Session, user: User):
             # If there is no translation (invalid state), skip it and rate it as "easy". This prevents the user from
             # getting stuck in a loop, where sentences without translations cannot be practiced, which would prevent
             # course progress.
+            # TODO: add dummy question type to instantly switch to the next question to not confuse the client when
+            #  skipping a question_id
             poly_fsrs.poly_review(sentence, Rating.Easy)
             continue
 
         match question_type:
             case QuestionType.MULTIPLE_CHOICE:
                 options = get_random_translations(session, OPTIONS_PER_SENTENCE, user.lang, translation.id)
-                options = [option.content for option in options] + [translation.content]
+                options.append(translation)
 
                 random.shuffle(options)
-                correct_index = options.index(translation.content)
+                correct_index = options.index(translation)
 
-                question = MultipleChoiceQuestion(question=sentence.content, options=options, correct=correct_index)
+                question = MultipleChoiceQuestion(
+                    question=sentence.content,
+                    options=[option.content for option in options],
+                    correct=correct_index,
+                    content_information=ContentInformation(
+                        sentence_ids=[sentence.id],
+                        translation_ids=[option.id for option in options]
+                    )
+                )
 
             case QuestionType.WORD_MISSING:
                 weakest_tag = poly_fsrs.weakest_tag(sentence)
@@ -91,7 +104,11 @@ def practice(session: Session, user: User):
                     question=translation.content,
                     text_parts=list(split_sentence_at_word(sentence.content, split_word)),
                     correct=split_word,
-                    capitalized=split_word[0].isupper()
+                    capitalized=split_word[0].isupper(),
+                    content_information=ContentInformation(
+                        sentence_ids=[sentence.id],
+                        translation_ids=[translation.id]
+                    )
                 )
 
             case _:
