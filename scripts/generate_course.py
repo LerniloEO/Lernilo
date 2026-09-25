@@ -1,6 +1,5 @@
 import math
 import time
-from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import batched
@@ -13,19 +12,13 @@ from tqdm import tqdm
 
 from scripts.add_tags import apply_tags
 from scripts.generate_translations import generate_translations
-from scripts.tag_order import calc_tag_order
+from scripts.unit_order import UnitGenerator
 
 RESOURCE_BASE_PATH = Path(__file__).parent / "resources"
 SOURCE_PATH = RESOURCE_BASE_PATH / "source"
 TRANSLATION_BASE_PATH = RESOURCE_BASE_PATH / "translations"
 
 NEW_TAGS_PER_UNIT = 10
-
-
-@dataclass
-class Unit:
-    tags: Iterable[str]
-    sentences: Iterable[str]
 
 
 @contextmanager
@@ -38,46 +31,6 @@ def status(desc: str = "Working..."):
 def get_language_name(lang_code):
     lang = Language.get(lang_code)
     return lang.autonym(), lang.display_name()
-
-
-def generate_units(sentences: pd.DataFrame):
-    buildable_sentence_ids = set()
-    known_tags = set()
-
-    sentence_tag_list = sentences["tags"].to_list()
-    sentence_ids = sentences["sentence_id"].to_list()
-    sentence_tags_by_id = dict(zip(sentence_ids, sentence_tag_list))
-
-    tag_to_sentence_ids: dict[str, set[str]] = {}
-    for sentence_id, tags in sentence_tags_by_id.items():
-        for tag in tags:
-            if tag not in tag_to_sentence_ids:
-                tag_to_sentence_ids[tag] = set()
-            tag_to_sentence_ids[tag].add(sentence_id)
-
-    missing_tag_count_by_sentence = {
-        sentence_id: len(tags) for sentence_id, tags in sentence_tags_by_id.items()
-    }
-
-    for new_tags in batched(calc_tag_order(sentence_tag_list), NEW_TAGS_PER_UNIT):
-        new_buildable_sentence_ids = set()
-
-        for tag in new_tags:
-            if tag in known_tags:
-                continue
-
-            known_tags.add(tag)
-
-            for sentence_id in tag_to_sentence_ids.get(tag, ()):
-                if sentence_id in buildable_sentence_ids:
-                    continue
-
-                missing_tag_count_by_sentence[sentence_id] -= 1
-                if missing_tag_count_by_sentence[sentence_id] == 0:
-                    buildable_sentence_ids.add(sentence_id)
-                    new_buildable_sentence_ids.add(sentence_id)
-
-        yield Unit(tags=new_tags, sentences=new_buildable_sentence_ids)
 
 
 def load_translation_links():
@@ -141,7 +94,13 @@ def create_deps(verbose=False, create_translations: bool = True):
     return apply_tags(sentences[sentences["lang"] == "epo"], print_stats=verbose).drop(columns=["lang"])
 
 
-def main(verbose: bool = False):
+@dataclass
+class BuildOptions:
+    sentences: bool = True
+    sentence_tags: bool = True
+
+
+def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
     from lernilo.db import engine, create_metadata
     from lernilo.content.models import Translation, SentenceTranslationLink, Unit as UnitDB, Sentence, \
         SupportedLanguage, SentenceTag
@@ -152,7 +111,7 @@ def main(verbose: bool = False):
         create_metadata()
 
     with status("Creating build dependencies..."):
-        tagged_sentences = create_deps()
+        tagged_sentences = create_deps(create_translations=False)
 
     with Session(engine) as session:
         sentences = []
@@ -172,26 +131,28 @@ def main(verbose: bool = False):
             sentence_ids.add(id_)
             sentence_tags[id_] = row.tags
 
-        with status("Saving sentences..."):
-            session.add_all(sentences)
-            session.commit()
+        if build_options.sentences:
+            with status("Saving sentences..."):
+                session.add_all(sentences)
+                session.commit()
 
-        # SentenceTags are committed in batches to save RAM (ca. 6 GB)
-        tag_batches = 10
-        tag_batches_has_rest = len(sentence_ids) % tag_batches != 0
-        batch_size = max(1, math.ceil(len(sentence_ids) / 10))
-        for batch in tqdm(
-                batched(sentence_tags.items(), batch_size),
-                total=tag_batches + tag_batches_has_rest,
-                desc="Adding SentenceTags..."
-        ):
-            rows = [
-                {"sentence_key": key, "tag": tag}
-                for key, tags in batch
-                for tag in tags
-            ]
-            session.exec(insert(SentenceTag), params=rows)
-            session.commit()
+        if build_options.sentence_tags:
+            # SentenceTags are committed in batches to save RAM
+            tag_batches = 10
+            tag_batches_has_rest = len(sentence_ids) % tag_batches != 0
+            batch_size = max(1, math.ceil(len(sentence_ids) / 10))
+            for batch in tqdm(
+                    batched(sentence_tags.items(), batch_size),
+                    total=tag_batches + tag_batches_has_rest,
+                    desc="Adding SentenceTags..."
+            ):
+                rows = [
+                    {"sentence_key": key, "tag": tag}
+                    for key, tags in batch
+                    for tag in tags
+                ]
+                session.exec(insert(SentenceTag), params=rows)
+                session.commit()
 
         for lang, (translation_name, translation_display_name), translations in load_translations():
             translation_rows: list[Translation] = []
@@ -222,7 +183,7 @@ def main(verbose: bool = False):
             units = []
 
             for i, unit in tqdm(
-                    enumerate(generate_units(used_sentences)),
+                    enumerate(UnitGenerator(used_sentences)),
                     total=total_units,
                     desc="Generating units"
             ):

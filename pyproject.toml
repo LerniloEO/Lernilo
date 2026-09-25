@@ -30,6 +30,7 @@ dependencies = [
     "rich>=14.2.0",
     "langcodes[data]>=3.5.1",
     "rapidfuzz>=3.14.6",
+    "ortools>=9.15.6755",
 ]
 
 [dependency-groups]

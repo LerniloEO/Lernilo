@@ -4,7 +4,7 @@ import uvicorn
 from typer import Argument, Option, Typer
 
 from scripts.count_program_length import DEFAULT_SUFFIXES, list_grouped_file_lengths
-from scripts.generate_course import main as generate_course_main
+from scripts.generate_course import main as generate_course_main, BuildOptions
 
 app = Typer(help="Run the Lernilo API server and utility scripts")
 
@@ -30,8 +30,19 @@ def main(
 
 
 @app.command("generate-course", help="Generate the course and insert it into the database")
-def generate_course(verbose: bool = Option(False, "-v", "--verbose", help="Enable verbose mode")):
-    generate_course_main(verbose=verbose)
+def generate_course(
+        verbose: bool = Option(False, "-v", "--verbose", help="Enable verbose mode"),
+        disable_sentences: bool = Option(False, "-s", "--no-sentence", help="Disable sentence generation"),
+        disable_sentence_tags: bool = Option(False, "-t", "--no-sentence-tags",
+                                             help="Disable sentences tag generation"),
+):
+    generate_course_main(
+        verbose=verbose,
+        build_options=BuildOptions(
+            not disable_sentences,
+            not disable_sentence_tags
+        )
+    )
 
 
 @app.command("length", help="Count lines of code in a directory")

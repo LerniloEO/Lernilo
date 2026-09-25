@@ -42,6 +42,11 @@ def get_content_information(
     return ContentInformationDetailed(sentences=sentences, translations=translations)
 
 
+# TODO:
+#  add course (units and maybe PastLesson) and a route to show all the sentences (or some) that will be taught in the
+#  corresponding unit.
+
+
 @router.websocket("/practice", dependencies=[Depends(get_current_user_ws)])
 async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserWS):
     await websocket.accept()
