@@ -144,8 +144,8 @@ class Strategies:
 
 DEFAULT_STRATEGIES = Strategies(
     main=(GreedyGroupsStrategy(2), OptimizerStrategy()),
-    extra={10: OptimizerStrategy()}
-    # Use an optimizer every 10 units to select tags that only come together (correlatives)
+    extra={30: OptimizerStrategy()}
+    # Use an optimizer every 30 units to select tags that only come together (correlatives)
 )
 
 

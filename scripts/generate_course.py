@@ -53,6 +53,10 @@ def read_translations(path: Path):
     return translations
 
 
+def get_num_translations():
+    return len(tuple(TRANSLATION_BASE_PATH.glob("???.tsv")))
+
+
 def load_translations():
     for translation_path in TRANSLATION_BASE_PATH.glob("???.tsv"):
         lang = translation_path.stem
@@ -154,25 +158,32 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
                 session.exec(insert(SentenceTag), params=rows)
                 session.commit()
 
-        for lang, (translation_name, translation_display_name), translations in load_translations():
+        for lang, (translation_name, translation_display_name), translations in tqdm(
+                load_translations(),
+                total=get_num_translations(),
+                desc="Course generation...",
+                position=1
+        ):
             translation_rows: list[Translation] = []
             translation_links: list[dict[str, str]] = []
 
-            print()
-            print(f"Processing {translation_display_name} ({translation_name})...")
+            tqdm.write("\n")
+            tqdm.write(f"Processing {translation_display_name} ({translation_name})...")
 
             # Remove translations without sentences
             translation_length_before = len(translations)
             translations = translations[translations["sentence_id"].isin(sentence_ids)]
             if verbose:
-                print(f"Removed {translation_length_before - len(translations)} sentences without valid sentence IDs")
+                tqdm.write(
+                    f"Removed {translation_length_before - len(translations)} sentences without valid sentence IDs"
+                )
 
             # Filter only sentences with translations
             sentence_count_before = len(tagged_sentences)
             used_sentence_ids = translations["sentence_id"].unique()
             used_sentences = tagged_sentences[tagged_sentences["sentence_id"].isin(used_sentence_ids)]
             if verbose:
-                print(f"Before {sentence_count_before} After {len(used_sentences)}")
+                tqdm.write(f"Before {sentence_count_before} After {len(used_sentences)}")
 
             session.add(SupportedLanguage(id=lang, name=translation_name))
             session.commit()
@@ -185,7 +196,8 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
             for i, unit in tqdm(
                     enumerate(UnitGenerator(used_sentences)),
                     total=total_units,
-                    desc="Generating units"
+                    desc="Generating units",
+                    position=0
             ):
                 units.append(
                     UnitDB(
@@ -202,7 +214,7 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
 
             seen_translation_ids = set()
             for row in tqdm(
-                    translations.itertuples(), total=len(translations), desc=f"Adding translations..."
+                    translations.itertuples(), total=len(translations), desc=f"Adding translations...", position=0
             ):
                 if row.translation_id not in seen_translation_ids:
                     translation_rows.append(
