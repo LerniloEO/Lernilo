@@ -77,10 +77,11 @@ class OptimizerStrategy(Strategy):
 
 
 class GreedyGroupsStrategy(Strategy):
-    def __init__(self, n: int = 1):
+    def __init__(self, n: int = 1, exact: bool = False):
         super().__init__()
 
         self.n = n
+        self.exact = exact
 
     def __call__(self, state: UnitGenerationState) -> tuple[set[str], set[str]]:
         selected_tags: set[str] = set()
@@ -102,7 +103,7 @@ class GreedyGroupsStrategy(Strategy):
             best_tags: Counter[frozenset[str]] = Counter()
 
             for sentence_id, missing_tag_count in candidate_state.missing_tag_count_by_sentence.items():
-                if missing_tag_count != n:
+                if (not (0 < missing_tag_count <= n) and not self.exact) or (self.exact and missing_tag_count != n):
                     continue
 
                 remaining_tags = (
@@ -110,6 +111,8 @@ class GreedyGroupsStrategy(Strategy):
                         - candidate_state.known_tags
                 )
                 best_tags[frozenset(remaining_tags)] += 1
+
+            del best_tags[frozenset()]
 
             if not best_tags:
                 raise TagSelectionError("No more tags to select from")
