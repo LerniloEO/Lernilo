@@ -1,7 +1,7 @@
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
-from itertools import chain, islice
+from itertools import count
 
 import pandas as pd
 
@@ -15,10 +15,6 @@ NEW_TAGS_PER_UNIT = 10
 class Unit:
     tags: Iterable[str]
     sentences: Iterable[str]
-
-
-def _get_next_tags(pending_tags, ordered_tags, count):
-    return set(islice(chain(pending_tags, ordered_tags), count))
 
 
 @dataclass
@@ -127,14 +123,29 @@ class GreedyStrategy(Strategy):
         return selected_tags, new_buildable_sentence_ids
 
 
-DEFAULT_STRATEGIES = (
-    GreedyStrategy(),
-    OptimizerStrategy()
+@dataclass
+class Strategies:
+    main: Iterable[Strategy]
+    extra: dict[int, Strategy]  # Use this Strategy every n units
+
+    def current(self, i: int):
+        strategies = []
+        for n, strategy in self.extra.items():
+            if i % n == 0:
+                strategies.append(strategy)
+
+        return strategies + list(self.main)  # Append main since it has the lowest priority
+
+
+DEFAULT_STRATEGIES = Strategies(
+    main=(GreedyStrategy(), OptimizerStrategy()),
+    extra={10: OptimizerStrategy()}
+    # Use an optimizer every 10 units to select tags that only come together (correlatives)
 )
 
 
 class UnitGenerator:
-    def __init__(self, sentences: pd.DataFrame, strategies: Iterable[Strategy] = DEFAULT_STRATEGIES):
+    def __init__(self, sentences: pd.DataFrame, strategies: Strategies = DEFAULT_STRATEGIES):
         sentence_tag_list = sentences["tags"].to_list()
         sentence_ids = sentences["sentence_id"].to_list()
         self.sentence_tags_by_id = dict(zip(sentence_ids, sentence_tag_list))
@@ -162,10 +173,10 @@ class UnitGenerator:
             sentence_tags_by_id=self.sentence_tags_by_id
         )
 
-        while True:
+        for i in count():
             errors = []
 
-            for strategy in self.strategies:
+            for strategy in self.strategies.current(i):
                 try:
                     tags, sentences = strategy(state)
                 except TagSelectionError as e:
