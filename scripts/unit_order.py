@@ -76,7 +76,12 @@ class OptimizerStrategy(Strategy):
         return selected_tags, new_sentences
 
 
-class GreedyStrategy(Strategy):
+class GreedyGroupsStrategy(Strategy):
+    def __init__(self, n: int = 1):
+        super().__init__()
+
+        self.n = n
+
     def __call__(self, state: UnitGenerationState) -> tuple[set[str], set[str]]:
         selected_tags: set[str] = set()
         new_buildable_sentence_ids: set[str] = set()
@@ -86,36 +91,33 @@ class GreedyStrategy(Strategy):
             buildable_sentence_ids=state.buildable_sentence_ids.copy(),
             missing_tag_count_by_sentence=state.missing_tag_count_by_sentence.copy(),
             tag_to_sentence_ids=state.tag_to_sentence_ids,
-            sentence_tags_by_id=state.sentence_tags_by_id,
+            sentence_tags_by_id=state.sentence_tags_by_id
         )
 
         while len(selected_tags) < min(NEW_TAGS_PER_UNIT, len(state.ordered_tags)):
-            best_tags: Counter[str] = Counter()
+            num_tags = NEW_TAGS_PER_UNIT - len(selected_tags)
+            n = min(self.n, len(state.ordered_tags), num_tags)
+            num_groups = num_tags // n
+
+            best_tags: Counter[frozenset[str]] = Counter()
+
             for sentence_id, missing_tag_count in candidate_state.missing_tag_count_by_sentence.items():
-                if missing_tag_count != 1:
+                if missing_tag_count != n:
                     continue
 
                 remaining_tags = (
                         candidate_state.sentence_tags_by_id[sentence_id]
                         - candidate_state.known_tags
-                        - selected_tags
                 )
-                best_tags.update(remaining_tags)
+                best_tags[frozenset(remaining_tags)] += 1
 
             if not best_tags:
                 raise TagSelectionError("No more tags to select from")
 
-            tags_to_add = {
-                tag
-                for tag, _ in best_tags.most_common(
-                    NEW_TAGS_PER_UNIT - len(selected_tags)
-                )
-            }
+            tags_to_add = {tag for tags, _ in best_tags.most_common(num_groups) for tag in tags}
             selected_tags.update(tags_to_add)
             candidate_state.known_tags.update(tags_to_add)
-            new_buildable_sentence_ids.update(
-                get_new_buildable_sentences(candidate_state, tags_to_add)
-            )
+            new_buildable_sentence_ids.update(get_new_buildable_sentences(candidate_state, tags_to_add))
 
         state.known_tags = candidate_state.known_tags
         state.buildable_sentence_ids = candidate_state.buildable_sentence_ids
@@ -138,7 +140,7 @@ class Strategies:
 
 
 DEFAULT_STRATEGIES = Strategies(
-    main=(GreedyStrategy(), OptimizerStrategy()),
+    main=(GreedyGroupsStrategy(2), OptimizerStrategy()),
     extra={10: OptimizerStrategy()}
     # Use an optimizer every 10 units to select tags that only come together (correlatives)
 )
