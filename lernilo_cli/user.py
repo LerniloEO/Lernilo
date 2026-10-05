@@ -1,6 +1,9 @@
+from itertools import islice
 from typing import Annotated, Optional
 
 import requests
+from rich import print as rich_print
+from rich.tree import Tree
 from typer import Typer, Option, Exit
 
 from .shared import print_user, handle_response, check_update_dict, load_session
@@ -99,6 +102,32 @@ def delete_me(
         print("Account deleted successfully.")
         raise Exit()
     handle_response(r, lambda _: None)
+
+
+@practice.command("course", help="Display course structure")
+def course_structure():
+    def print_course(course, used_sentences):
+        tree = Tree("Course")
+        for unit in course:
+            unit_tree = tree.add(f"[green]{unit["name"]}")
+            for sentence_id in unit["example_sentences"]:
+                sentence = tuple(islice(filter(lambda x: x["id"] == sentence_id, used_sentences), 1))[0]
+                unit_tree.add(f"[blue]{sentence["content"]}[/] by [green]{sentence["author"]}[/]")
+
+        rich_print(tree)
+
+    def fetch_used_sentences(course):
+        used_sentences = tuple(sentence for unit in course for sentence in unit["example_sentences"])
+        handle_response(
+            session.get(
+                "/course/content-information",
+                params={"sentence_ids": used_sentences, "translation_ids": []}
+            ), lambda content_information: print_course(course, content_information["sentences"])
+        )
+
+    session = load_session()
+    r = session.get("/course/structure")
+    handle_response(r, fetch_used_sentences)
 
 
 @practice.command("run", help="Start an interactive practice session.")

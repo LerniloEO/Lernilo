@@ -5,9 +5,9 @@ from fastapi.params import Query
 from sqlmodel import select
 from starlette.websockets import WebSocket
 
-from .deps import SessionDep, get_current_user_ws, CurrentUserWS
-from ..content.models import ContentInformationDetailed, Sentence, load_languages, FinishMessage, QuestionMessage, \
-    AnswerMessage, FeedbackMessage, UnitDoneMessage, Unit, CurrentUnit, Translation
+from .deps import SessionDep, get_current_user_ws, CurrentUserWS, CurrentUser
+from ..content.models import UnitsPublic, UnitPublic, load_course, ContentInformationDetailed, Sentence, load_languages, \
+    FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, Unit, CurrentUnit, Translation
 from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
 from ..content.study import practice as practice_generator
 
@@ -42,9 +42,24 @@ def get_content_information(
     return ContentInformationDetailed(sentences=sentences, translations=translations)
 
 
-# TODO:
-#  add course (units and maybe PastLesson) and a route to show all the sentences (or some) that will be taught in the
-#  corresponding unit.
+@router.get("/structure")
+def get_course_structure(session: SessionDep, user: CurrentUser) -> UnitsPublic:
+    course = load_course(session, user.lang)
+
+    current_unit = session.get(CurrentUnit, user.id)
+    current_unit_id = current_unit.unit_id if current_unit is not None else course[0].id if course else None
+
+    return UnitsPublic(
+        units=[
+            UnitPublic(
+                order_id=unit.order_id,
+                id=unit.id,
+                example_sentences=unit.example_sentences.split(","),
+                name=unit.name
+            ) for unit in course
+        ],
+        current_unit=current_unit_id
+    )
 
 
 @router.websocket("/practice", dependencies=[Depends(get_current_user_ws)])

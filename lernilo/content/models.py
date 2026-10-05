@@ -194,6 +194,8 @@ class UnitBase(SQLModel):
 class UnitPublic(UnitBase):
     id: uuid.UUID
 
+    example_sentences: list[str]
+
 
 class Unit(UnitBase, table=True):
     id: uuid.UUID = SQLField(default_factory=uuid.uuid4, primary_key=True, unique=True)
@@ -201,6 +203,13 @@ class Unit(UnitBase, table=True):
 
     new_tags: str = SQLField()
     new_sentences: str = SQLField()
+
+    example_sentences: str
+
+
+class UnitsPublic(BaseModel):
+    units: list[UnitPublic]
+    current_unit: uuid.UUID | None
 
 
 def load_course(session: Session, lang: str = "eng"):

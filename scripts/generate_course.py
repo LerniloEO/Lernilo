@@ -1,5 +1,6 @@
 import math
 import time
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
 from itertools import batched
@@ -26,6 +27,22 @@ def status(desc: str = "Working..."):
     print(desc, end="")
     yield
     print("Done")
+
+
+def get_example_sentences(elements: dict, n: int) -> list:
+    counts = Counter()
+    selected = set()
+
+    for _ in range(n):
+        element = min(
+            (e for e in elements if e not in selected),
+            key=lambda e: sum(counts[p] for p in elements[e]),
+        )
+
+        selected.add(element)
+        counts.update(elements[element])
+
+    return list(selected)
 
 
 def get_language_name(lang_code):
@@ -199,13 +216,19 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
                     desc="Generating units",
                     position=0
             ):
+                currently_used_sentences = used_sentences[used_sentences["sentence_id"].isin(unit.sentences)]
+
                 units.append(
                     UnitDB(
                         order_id=i,
                         name=f"Unit {i}",
                         new_tags=",".join(unit.tags),
                         new_sentences=",".join(map(str, unit.sentences)),
-                        lang=lang
+                        lang=lang,
+                        example_sentences=",".join(get_example_sentences(
+                            dict(zip(currently_used_sentences["sentence_id"], currently_used_sentences["tags"])),
+                            min(10, len(unit.sentences))
+                        ))
                     )
                 )
 

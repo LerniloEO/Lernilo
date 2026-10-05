@@ -66,8 +66,6 @@ def practice(session: Session, user: User):
             # If there is no translation (invalid state), skip it and rate it as "easy". This prevents the user from
             # getting stuck in a loop, where sentences without translations cannot be practiced, which would prevent
             # course progress.
-            # TODO: add dummy question type to instantly switch to the next question to not confuse the client when
-            #  skipping a question_id
             poly_fsrs.poly_review(sentence, Rating.Easy)
             continue
 
