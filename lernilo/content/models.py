@@ -135,10 +135,7 @@ class FeedbackMessage(BaseMessage):
 class FinishMessage(BaseMessage):
     type: Literal["finish"] = "finish"
 
-
-class UnitDoneMessage(BaseMessage):
-    type: Literal["unit_done"] = "unit_done"
-
+    unit_done: bool = Field(False)
     course_finished: bool = Field(False)
 
 

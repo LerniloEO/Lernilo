@@ -75,10 +75,10 @@ async def practice(websocket: WebSocket, session: SessionDep, user: CurrentUserW
             FeedbackMessage(question_id=i, correct=is_correct, correct_answer=correct_answer).model_dump()
         )
 
-    if should_introduce_next_unit(session=session, user=user):
+    if unit_done := should_introduce_next_unit(session=session, user=user):
         course_finished = introduce_next_unit(session, user)
+    else:
+        course_finished = False
 
-        await websocket.send_json(UnitDoneMessage(course_finished=course_finished).model_dump())
-
-    await websocket.send_json(FinishMessage().model_dump())
+    await websocket.send_json(FinishMessage(unit_done=unit_done, course_finished=course_finished).model_dump())
     await websocket.close()
