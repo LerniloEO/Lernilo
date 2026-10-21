@@ -57,8 +57,6 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
     poly_fsrs = LerniloPolyFSRS(user.id, engine)
     current_learning_tags = poly_fsrs.current_learning_tags
 
-    min_retrievability = 1
-
     for tag in current_learning_tags:
         card = poly_fsrs.get_or_create_card(session, tag)
 
@@ -68,9 +66,10 @@ def should_introduce_next_unit(session: Session, user: User) -> bool:
         )
 
         print(tag, retrievability)
-        min_retrievability = min(retrievability, min_retrievability)
+        if retrievability < 0.9:
+            return False
 
-    return 0.9 < min_retrievability
+    return True
 
 
 def change_user_lang(session: Session, user: User, lang: str):
