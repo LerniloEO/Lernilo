@@ -3,6 +3,7 @@ import time
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import cache
 from itertools import batched
 from pathlib import Path
 
@@ -48,6 +49,11 @@ def get_example_sentences(elements: dict, n: int) -> list:
 def get_language_name(lang_code):
     lang = Language.get(lang_code)
     return lang.autonym(), lang.display_name()
+
+
+@cache
+def get_language_code(lang_code_short):
+    return Language.get(lang_code_short).to_alpha3()
 
 
 def load_translation_links():
@@ -115,10 +121,32 @@ def create_deps(verbose=False, create_translations: bool = True):
     return apply_tags(sentences[sentences["lang"] == "epo"], print_stats=verbose).drop(columns=["lang"])
 
 
+def generate_dict(session: Session):
+    from lernilo.content.models import DictionaryEntry
+    from scripts.dictionary import get_dictionary_entries
+
+    rows = []
+    seem = set()
+    for word, lang, translation in tqdm(set(get_dictionary_entries()), desc="Adding dictionary items..."):
+        lang = get_language_code(lang)
+        unique_row = (word, lang, translation)
+
+        if unique_row not in seem:
+            seem.add(unique_row)
+
+            row = {"word": word, "lang": lang, "translation": translation}
+            rows.append(row)
+
+    session.exec(insert(DictionaryEntry), params=rows)
+    session.commit()
+
+
 @dataclass
 class BuildOptions:
     sentences: bool = True
     sentence_tags: bool = True
+    dictionary: bool = True
+    course_generation: bool = True
 
 
 def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
@@ -135,6 +163,10 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
         tagged_sentences = create_deps(create_translations=False)
 
     with Session(engine) as session:
+        if build_options.dictionary:
+            with status("Generating dictionary..."):
+                generate_dict(session)
+
         sentences = []
         sentence_ids: set[str] = set()
 
@@ -175,94 +207,95 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
                 session.exec(insert(SentenceTag), params=rows)
                 session.commit()
 
-        for lang, (translation_name, translation_display_name), translations in tqdm(
-                load_translations(),
-                total=get_num_translations(),
-                desc="Course generation...",
-                position=1
-        ):
-            translation_rows: list[Translation] = []
-            translation_links: list[dict[str, str]] = []
-
-            tqdm.write("\n")
-            tqdm.write(f"Processing {translation_display_name} ({translation_name})...")
-
-            # Remove translations without sentences
-            translation_length_before = len(translations)
-            translations = translations[translations["sentence_id"].isin(sentence_ids)]
-            if verbose:
-                tqdm.write(
-                    f"Removed {translation_length_before - len(translations)} sentences without valid sentence IDs"
-                )
-
-            # Filter only sentences with translations
-            sentence_count_before = len(tagged_sentences)
-            used_sentence_ids = translations["sentence_id"].unique()
-            used_sentences = tagged_sentences[tagged_sentences["sentence_id"].isin(used_sentence_ids)]
-            if verbose:
-                tqdm.write(f"Before {sentence_count_before} After {len(used_sentences)}")
-
-            session.add(SupportedLanguage(id=lang, name=translation_name))
-            session.commit()
-
-            tag_count = len(set().union(*used_sentences["tags"].to_list()))
-            total_units = tag_count // NEW_TAGS_PER_UNIT + (1 if tag_count % NEW_TAGS_PER_UNIT != 0 else 0)
-
-            units = []
-
-            for i, unit in tqdm(
-                    enumerate(UnitGenerator(used_sentences)),
-                    total=total_units,
-                    desc="Generating units",
-                    position=0
+        if build_options.course_generation:
+            for lang, (translation_name, translation_display_name), translations in tqdm(
+                    load_translations(),
+                    total=get_num_translations(),
+                    desc="Course generation...",
+                    position=1
             ):
-                currently_used_sentences = used_sentences[used_sentences["sentence_id"].isin(unit.sentences)]
+                translation_rows: list[Translation] = []
+                translation_links: list[dict[str, str]] = []
 
-                units.append(
-                    UnitDB(
-                        order_id=i,
-                        name=f"Unit {i}",
-                        new_tags=",".join(unit.tags),
-                        new_sentences=",".join(map(str, unit.sentences)),
-                        lang=lang,
-                        example_sentences=",".join(get_example_sentences(
-                            dict(zip(currently_used_sentences["sentence_id"], currently_used_sentences["tags"])),
-                            min(10, len(unit.sentences))
-                        ))
+                tqdm.write("\n")
+                tqdm.write(f"Processing {translation_display_name} ({translation_name})...")
+
+                # Remove translations without sentences
+                translation_length_before = len(translations)
+                translations = translations[translations["sentence_id"].isin(sentence_ids)]
+                if verbose:
+                    tqdm.write(
+                        f"Removed {translation_length_before - len(translations)} sentences without valid sentence IDs"
                     )
-                )
 
-            session.add_all(units)
-            session.commit()
+                # Filter only sentences with translations
+                sentence_count_before = len(tagged_sentences)
+                used_sentence_ids = translations["sentence_id"].unique()
+                used_sentences = tagged_sentences[tagged_sentences["sentence_id"].isin(used_sentence_ids)]
+                if verbose:
+                    tqdm.write(f"Before {sentence_count_before} After {len(used_sentences)}")
 
-            seen_translation_ids = set()
-            for row in tqdm(
-                    translations.itertuples(), total=len(translations), desc=f"Adding translations...", position=0
-            ):
-                if row.translation_id not in seen_translation_ids:
-                    translation_rows.append(
-                        Translation(
-                            id=row.translation_id,
-                            content=row.translation,
+                session.add(SupportedLanguage(id=lang, name=translation_name))
+                session.commit()
+
+                tag_count = len(set().union(*used_sentences["tags"].to_list()))
+                total_units = tag_count // NEW_TAGS_PER_UNIT + (1 if tag_count % NEW_TAGS_PER_UNIT != 0 else 0)
+
+                units = []
+
+                for i, unit in tqdm(
+                        enumerate(UnitGenerator(used_sentences)),
+                        total=total_units,
+                        desc="Generating units",
+                        position=0
+                ):
+                    currently_used_sentences = used_sentences[used_sentences["sentence_id"].isin(unit.sentences)]
+
+                    units.append(
+                        UnitDB(
+                            order_id=i,
+                            name=f"Unit {i}",
+                            new_tags=",".join(unit.tags),
+                            new_sentences=",".join(map(str, unit.sentences)),
                             lang=lang,
-                            author=row.translation_author
+                            example_sentences=",".join(get_example_sentences(
+                                dict(zip(currently_used_sentences["sentence_id"], currently_used_sentences["tags"])),
+                                min(10, len(unit.sentences))
+                            ))
                         )
                     )
-                    seen_translation_ids.add(row.translation_id)
 
-                translation_links.append(
-                    {
-                        "sentence_id": row.sentence_id,
-                        "translation_id": row.translation_id,
-                        "translation_lang": lang
-                    }
-                )
+                session.add_all(units)
+                session.commit()
 
-            session.add_all(translation_rows)
-            session.commit()
-            # session.add_all(translation_links)
-            session.exec(insert(SentenceTranslationLink), params=translation_links)
-            session.commit()
+                seen_translation_ids = set()
+                for row in tqdm(
+                        translations.itertuples(), total=len(translations), desc=f"Adding translations...", position=0
+                ):
+                    if row.translation_id not in seen_translation_ids:
+                        translation_rows.append(
+                            Translation(
+                                id=row.translation_id,
+                                content=row.translation,
+                                lang=lang,
+                                author=row.translation_author
+                            )
+                        )
+                        seen_translation_ids.add(row.translation_id)
+
+                    translation_links.append(
+                        {
+                            "sentence_id": row.sentence_id,
+                            "translation_id": row.translation_id,
+                            "translation_lang": lang
+                        }
+                    )
+
+                session.add_all(translation_rows)
+                session.commit()
+                # session.add_all(translation_links)
+                session.exec(insert(SentenceTranslationLink), params=translation_links)
+                session.commit()
 
     took = time.perf_counter() - start_time
     took_minutes = int(took // 60)

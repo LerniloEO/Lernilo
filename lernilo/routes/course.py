@@ -7,7 +7,8 @@ from starlette.websockets import WebSocket
 
 from .deps import SessionDep, get_current_user_ws, CurrentUserWS, CurrentUser
 from ..content.models import UnitsPublic, UnitPublic, load_course, ContentInformationDetailed, Sentence, load_languages, \
-    FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, Unit, CurrentUnit, Translation
+    FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, Unit, CurrentUnit, Translation, \
+    get_dictionary_entries
 from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
 from ..content.study import practice as practice_generator
 
@@ -60,6 +61,11 @@ def get_course_structure(session: SessionDep, user: CurrentUser) -> UnitsPublic:
         ],
         current_unit=current_unit_id
     )
+
+
+@router.get("/dict")
+def get_dict_entry(session: SessionDep, word: str, user: CurrentUser) -> list[str]:
+    return [part.translation for part in get_dictionary_entries(session, word, user.lang)]
 
 
 @router.websocket("/practice", dependencies=[Depends(get_current_user_ws)])

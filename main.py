@@ -35,12 +35,16 @@ def generate_course(
         disable_sentences: bool = Option(False, "-s", "--no-sentence", help="Disable sentence generation"),
         disable_sentence_tags: bool = Option(False, "-t", "--no-sentence-tags",
                                              help="Disable sentences tag generation"),
+        disable_dictionary: bool = Option(False, "-d", "--no-dictionary", help="Disable dictionary generation"),
+        disable_course: bool = Option(False, "-c", "--no-course", help="Disable course generation")
 ):
     generate_course_main(
         verbose=verbose,
         build_options=BuildOptions(
             not disable_sentences,
-            not disable_sentence_tags
+            not disable_sentence_tags,
+            not disable_dictionary,
+            not disable_course
         )
     )
 
