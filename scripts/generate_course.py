@@ -151,7 +151,7 @@ class BuildOptions:
 
 def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
     from lernilo.db import engine, create_metadata
-    from lernilo.content.models import Translation, SentenceTranslationLink, Unit as UnitDB, Sentence, \
+    from lernilo.content.models import SentenceTranslationLink, Unit as UnitDB, Sentence, \
         SupportedLanguage, SentenceTag
 
     start_time = time.perf_counter()
@@ -214,7 +214,7 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
                     desc="Course generation...",
                     position=1
             ):
-                translation_rows: list[Translation] = []
+                translation_rows: list[Sentence] = []
                 translation_links: list[dict[str, str]] = []
 
                 tqdm.write("\n")
@@ -268,13 +268,13 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
                 session.add_all(units)
                 session.commit()
 
-                seen_translation_ids = set()
+                seen_translation_ids = sentence_ids.copy()
                 for row in tqdm(
                         translations.itertuples(), total=len(translations), desc=f"Adding translations...", position=0
                 ):
                     if row.translation_id not in seen_translation_ids:
                         translation_rows.append(
-                            Translation(
+                            Sentence(
                                 id=row.translation_id,
                                 content=row.translation,
                                 lang=lang,

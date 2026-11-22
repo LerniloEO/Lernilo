@@ -106,10 +106,14 @@ def delete_me(
 
 @practice.command("course", help="Display course structure")
 def course_structure():
-    def print_course(course, used_sentences):
+    def print_course(units, used_sentences, current_unit):
         tree = Tree("Course")
-        for unit in course:
-            unit_tree = tree.add(f"[green]{unit["name"]}")
+        for unit in units:
+            headline = f"[green]{unit["name"]}" \
+                if unit["id"] != current_unit \
+                else f"[red]{unit["name"]} <- Your current unit"
+
+            unit_tree = tree.add(headline)
             for sentence_id in unit["example_sentences"]:
                 sentence = tuple(islice(filter(lambda x: x["id"] == sentence_id, used_sentences), 1))[0]
                 unit_tree.add(f"[blue]{sentence["content"]}[/] by [green]{sentence["author"]}[/]")
@@ -117,12 +121,12 @@ def course_structure():
         rich_print(tree)
 
     def fetch_used_sentences(course):
-        used_sentences = tuple(sentence for unit in course for sentence in unit["example_sentences"])
+        used_sentences = tuple(sentence for unit in course["units"] for sentence in unit["example_sentences"])
         handle_response(
             session.get(
-                "/course/content-information",
-                params={"sentence_ids": used_sentences, "translation_ids": []}
-            ), lambda content_information: print_course(course, content_information["sentences"])
+                "/course/sentences",
+                params={"ids": used_sentences}
+            ), lambda used_sentences: print_course(course["units"], used_sentences, course["current_unit"])
         )
 
     session = load_session()

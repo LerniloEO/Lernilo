@@ -113,9 +113,10 @@ def change_user_lang(session: Session, user: User, lang: str):
     translation_exists = exists(
         select(1)
         .select_from(SentenceTranslationLink)
+        .join(Sentence, Sentence.id == SentenceTranslationLink.translation_id)
         .where(
             SentenceTranslationLink.sentence_id == LearnedSentence.sentence_key,
-            SentenceTranslationLink.translation_lang == lang
+            Sentence.lang == lang
         )
     )
     session.exec(

@@ -4,8 +4,8 @@ from collections.abc import Callable, Iterable
 from decimal import Decimal
 
 from fsrs import Scheduler, Card, Rating
-from sqlalchemy import Engine, update
-from sqlmodel import Session, select, func, extract
+from sqlalchemy import Engine
+from sqlmodel import Session, select, func, extract, update
 
 from .models import SchedulerState, TagCard, SentenceTag, deserialize_card, serialize_card, Sentence, LearnedSentence
 from .tags import get_tags_from_sentence

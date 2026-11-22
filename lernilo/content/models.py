@@ -7,7 +7,7 @@ from typing import Literal, Any, Annotated
 from fsrs import Card
 from pydantic import BaseModel, Field
 from rapidfuzz import fuzz
-from sqlmodel import SQLModel, Field as SQLField, Session, select, func, ForeignKeyConstraint
+from sqlmodel import SQLModel, Field as SQLField, Session, select, func
 
 
 class SchedulerState(SQLModel, table=True):
@@ -36,43 +36,22 @@ class LearnedSentence(SQLModel, table=True):
 # ↑ is used by PolyFSRS
 # ↓ by course practicing
 
-class SentenceBase(SQLModel):
+
+class Sentence(SQLModel, table=True):
+    id: str = SQLField(primary_key=True)
     content: str
     author: str
+    lang: str = SQLField("epo")
 
 
-class Sentence(SentenceBase, table=True):
-    id: str = SQLField(primary_key=True)
-
-
-class SentencePublic(SentenceBase):
-    id: str
-    translations: list["Translation"] = Field([])
+class SentenceTranslationLink(SQLModel, table=True):
+    sentence_id: str = SQLField(foreign_key="sentence.id", primary_key=True)
+    translation_id: str = SQLField(foreign_key="sentence.id", primary_key=True)
 
 
 class SupportedLanguage(SQLModel, table=True):
     id: str = SQLField(primary_key=True)
     name: str
-
-
-class Translation(SQLModel, table=True):
-    id: str = SQLField(primary_key=True)
-    lang: str = SQLField(primary_key=True)
-    content: str
-    author: str
-
-
-class SentenceTranslationLink(SQLModel, table=True):
-    sentence_id: str = SQLField(foreign_key="sentence.id", primary_key=True)
-    translation_id: str = SQLField(primary_key=True)
-    translation_lang: str = SQLField(primary_key=True)
-
-    __table_args__ = (
-        ForeignKeyConstraint(
-            ["translation_id", "translation_lang"],
-            ["translation.id", "translation.lang"],
-        ),
-    )
 
 
 class CurrentUnit(SQLModel, table=True):
@@ -92,15 +71,6 @@ def serialize_card(card: Card) -> str:
 
 
 # Models for course structure and practice
-
-class ContentInformationDetailed(BaseModel):
-    sentences: list[SentencePublic]
-    translations: list[Translation]
-
-
-class ContentInformation(BaseModel):
-    sentence_ids: list[str]
-    translation_ids: list[str]
 
 
 class BaseMessage(BaseModel):
@@ -140,7 +110,7 @@ class FinishMessage(BaseMessage):
 
 class Question(BaseModel):
     type: str
-    content_information: ContentInformation
+    used_sentences: list[str]
 
     def is_correct(self, answer: Any) -> bool:
         pass
@@ -222,17 +192,16 @@ def load_languages(session: Session):
     return languages
 
 
-def get_translation(session: Session, sentence: Sentence, lang: str) -> Translation | None:
+def get_translation(session: Session, sentence: Sentence, lang: str) -> Sentence | None:
     translation = session.exec(
-        select(Translation)
+        select(Sentence)
         .join(
             SentenceTranslationLink,
-            SentenceTranslationLink.translation_id == Translation.id
+            SentenceTranslationLink.translation_id == Sentence.id
         )
         .where(
             SentenceTranslationLink.sentence_id == sentence.id,
-            SentenceTranslationLink.translation_lang == lang,
-            Translation.lang == lang
+            Sentence.lang == lang
         )
         .order_by(func.random())
         .limit(1)
@@ -242,10 +211,10 @@ def get_translation(session: Session, sentence: Sentence, lang: str) -> Translat
 
 def get_all_translations(session: Session, sentence: Sentence):
     return session.exec(
-        select(Translation)
+        select(Sentence)
         .join(
             SentenceTranslationLink,
-            SentenceTranslationLink.translation_id == Translation.id
+            SentenceTranslationLink.translation_id == Sentence.id
         )
         .where(
             SentenceTranslationLink.sentence_id == sentence.id,
@@ -257,7 +226,3 @@ class DictionaryEntry(SQLModel, table=True):
     word: str = SQLField(primary_key=True)
     lang: str = SQLField(primary_key=True)
     translation: str = SQLField(primary_key=True)
-
-
-
-

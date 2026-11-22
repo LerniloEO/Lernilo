@@ -3,7 +3,6 @@ import json
 
 import websockets
 from rich import print as rich_print
-from rich.tree import Tree
 from websockets import ConnectionClosedOK
 
 from .connection import RefreshTokenSession
@@ -21,17 +20,7 @@ def raises_error(func, exceptions):
 
 def print_content_source_sentences(sentences):
     for sentence in sentences:
-        print()
-        tree = Tree(f"[green]{sentence["content"]}[/] by [red]{sentence["author"]}[/]")
-
-        for translation in sentence.get("translations", ()):
-            tree.add(
-                f"[blue]{translation["lang"]}[/]"
-                f" [green]{translation["content"]}[/]"
-                f" by [red]{translation["author"]}[/]"
-            )
-
-        rich_print(tree)
+        rich_print(f"\n[green]{sentence["content"]}[/] by [red]{sentence["author"]}[/]")
 
 
 class Practice:
@@ -42,25 +31,15 @@ class Practice:
 
         self.session = session
 
-    def print_content_source(self, sentence_ids, translation_ids):
+    def print_content_source(self, ids):
         def print_information(data):
-            if sentences := data["sentences"]:
-                print("\nUsed sentences:")
-
-                print_content_source_sentences(sentences)
-
+            print("\nUsed sentences:")
+            print_content_source_sentences(data)
             print()
 
-            if translations := data["translations"]:
-                print("Used translations:")
-
-                print_content_source_sentences(translations)
-
-                print()
-
         r = self.session.get(
-            "/course/content-information",
-            params={"sentence_ids": sentence_ids, "translation_ids": translation_ids}
+            "/course/sentences",
+            params={"ids": ids}
         )
         handle_response(r, print_information)
 
@@ -68,8 +47,12 @@ class Practice:
         print(f"Question {index + 1}/{total}")
 
         match payload:
-            case {"type": "multiple_choice", "question": question, "options": options,
-                  "content_information": content_information}:
+            case {
+                "type": "multiple_choice",
+                "question": question,
+                "options": options,
+                "used_sentences": used_sentences
+            }:
                 print(question)
 
                 index_len = len(str(len(options)))
@@ -82,21 +65,25 @@ class Practice:
                         break
 
                     if answer == "_info":
-                        self.print_content_source(**content_information)
+                        self.print_content_source(used_sentences)
 
                     print("Please retry:")
 
                 return int(answer) - 1
 
-            case {"type": "word_missing", "question": question, "text_parts": text_parts,
-                  "content_information": content_information}:
+            case {
+                "type": "word_missing",
+                "question": question,
+                "text_parts": text_parts,
+                "used_sentences": used_sentences
+            }:
                 print(question)
                 print("_____".join(text_parts))
 
                 while True:
                     answer = input(">>> ")
                     if answer == "_info":
-                        self.print_content_source(**content_information)
+                        self.print_content_source(used_sentences)
                     else:
                         return answer
 
@@ -108,6 +95,8 @@ class Practice:
 
         try:
             async with websockets.connect(self.url, additional_headers=self.headers) as ws:
+                print("Type '_info' to display all current sentences with their authors.")
+
                 while True:
                     message = json.loads(await asyncio.wait_for(ws.recv(), timeout=self.timeout))
 

@@ -7,8 +7,8 @@ from starlette.websockets import WebSocket
 
 from .deps import SessionDep, get_current_user_ws, CurrentUserWS, CurrentUser
 from ..content.dictionary import get_dictionary_entries
-from ..content.models import UnitsPublic, UnitPublic, load_course, ContentInformationDetailed, Sentence, load_languages, \
-    FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, Unit, CurrentUnit, Translation
+from ..content.models import UnitsPublic, UnitPublic, load_course, Sentence, load_languages, \
+    FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, Unit, CurrentUnit
 from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
 from ..content.study import practice as practice_generator
 
@@ -20,27 +20,20 @@ def get_languages(session: SessionDep):
     return load_languages(session)
 
 
-@router.get("/content-information")
-def get_content_information(
+@router.get("/sentences")
+def get_sentence_information(
         session: SessionDep,
-        sentence_ids: Annotated[list[str] | None, Query()] = None,
-        translation_ids: Annotated[list[str] | None, Query()] = None
-):
-    """Returns all sentences and translations with the given IDs. Only sentences with the given IDs are returned!"""
-    sentence_ids = sentence_ids or []
-    translation_ids = translation_ids or []
+        ids: Annotated[list[str] | None, Query()] = None,
+) -> list[Sentence]:
+    """Returns all sentences with the given IDs."""
+    sentence_ids = ids or []
 
     sentences = session.exec(
         select(Sentence)
         .where(Sentence.id.in_(sentence_ids))
     ).all()
 
-    translations = session.exec(
-        select(Translation)
-        .where(Translation.id.in_(translation_ids))
-    ).all()
-
-    return ContentInformationDetailed(sentences=sentences, translations=translations)
+    return list(sentences)
 
 
 @router.get("/structure")

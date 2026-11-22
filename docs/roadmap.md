@@ -14,6 +14,7 @@
 * [x] Add sentence licenses with author name
     * [x] Author names
     * [ ] Licences
+* [x] Merge `Translation` into `Sentence`
 * [ ] Update course generation
 * [ ] Add database migration
 * [ ] Add visible course path with already finished lessons

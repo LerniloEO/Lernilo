@@ -3,11 +3,9 @@ from collections import defaultdict
 
 from disvortilo import split_sentence, split_sentence_detailed
 from fsrs import Rating
-from sqlalchemy import func
-from sqlmodel import Session, select
+from sqlmodel import Session, select, func
 
-from .models import MultipleChoiceQuestion, Translation, get_translation, QuestionType, WordMissingQuestion, \
-    ContentInformation
+from .models import MultipleChoiceQuestion, get_translation, QuestionType, WordMissingQuestion, Sentence
 from .polyfsrs import LerniloPolyFSRS
 from .tags import get_tags_from_words
 from ..db import engine
@@ -17,11 +15,11 @@ SENTENCES_PER_LESSON = 10
 OPTIONS_PER_SENTENCE = 4
 
 
-def get_random_translations(session: Session, n: int, lang, invalid_id) -> list[Translation]:
+def get_random_translations(session: Session, n: int, lang, invalid_id) -> list[Sentence]:
     return list(
         session.exec(
-            select(Translation)
-            .where(Translation.id != invalid_id, Translation.lang == lang)
+            select(Sentence)
+            .where(Sentence.id != invalid_id, Sentence.lang == lang)
             .order_by(func.random())
             .limit(n)
         ).all()
@@ -87,10 +85,8 @@ def practice(session: Session, user: User):
                     question=sentence.content,
                     options=[option.content for option in options],
                     correct=correct_index,
-                    content_information=ContentInformation(
-                        sentence_ids=[sentence.id],
-                        translation_ids=[option.id for option in options]
-                    )
+                    used_sentences=[sentence.id] + [option.id for option in options]
+
                 )
 
             case QuestionType.WORD_MISSING:
@@ -109,10 +105,7 @@ def practice(session: Session, user: User):
                     text_parts=list(split_sentence_at_word(sentence.content, split_word)),
                     correct=split_word,
                     capitalized=split_word[0].isupper(),
-                    content_information=ContentInformation(
-                        sentence_ids=[sentence.id],
-                        translation_ids=[translation.id]
-                    )
+                    used_sentences=[sentence.id, translation.id]
                 )
 
             case _:
