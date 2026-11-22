@@ -7,8 +7,8 @@ from pydantic import BaseModel
 from starlette.middleware.cors import CORSMiddleware
 
 from .admin import router as admin_router
+from .auth import router as login_router
 from .course import router as course_router
-from .login import router as login_router
 from .user import router as user_router
 from ..db import lifespan
 

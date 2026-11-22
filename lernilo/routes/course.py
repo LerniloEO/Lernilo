@@ -6,13 +6,13 @@ from sqlmodel import select
 from starlette.websockets import WebSocket
 
 from .deps import SessionDep, get_current_user_ws, CurrentUserWS, CurrentUser
+from ..content.dictionary import get_dictionary_entries
 from ..content.models import UnitsPublic, UnitPublic, load_course, ContentInformationDetailed, Sentence, load_languages, \
-    FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, Unit, CurrentUnit, Translation, \
-    get_dictionary_entries
+    FinishMessage, QuestionMessage, AnswerMessage, FeedbackMessage, Unit, CurrentUnit, Translation
 from ..content.progress import should_introduce_next_unit, introduce_next_unit, introduce_unit
 from ..content.study import practice as practice_generator
 
-router = APIRouter(prefix="/course")
+router = APIRouter(prefix="/course", tags=["course"])
 
 
 @router.get("/languages")

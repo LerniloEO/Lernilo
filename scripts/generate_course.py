@@ -141,7 +141,7 @@ def generate_dict(session: Session):
     session.commit()
 
 
-@dataclass
+@dataclass(frozen=True)
 class BuildOptions:
     sentences: bool = True
     sentence_tags: bool = True

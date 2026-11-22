@@ -53,13 +53,19 @@ def random_question_types():
         )[0]
 
 
+def sorted_random(data):
+    return sorted(data, key=lambda _: random.random())
+
+
 def practice(session: Session, user: User):
     poly_fsrs = LerniloPolyFSRS(user.id, engine)
 
     num_sentences = min(poly_fsrs.num_options, SENTENCES_PER_LESSON)
 
-    for i, (sentence, question_type) in enumerate(
-            zip(poly_fsrs.get_next_best(n=num_sentences), random_question_types())):
+    for i, (sentence, question_type) in enumerate(zip(
+            sorted_random(poly_fsrs.get_next_best(n=num_sentences)),
+            random_question_types()
+    )):
         translation = get_translation(session, sentence, user.lang)
 
         if translation is None:

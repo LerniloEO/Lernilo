@@ -1,10 +1,11 @@
 import json
 import uuid
 from collections.abc import Callable, Iterable
+from decimal import Decimal
 
 from fsrs import Scheduler, Card, Rating
 from sqlalchemy import Engine, update
-from sqlmodel import Session, select, func
+from sqlmodel import Session, select, func, extract
 
 from .models import SchedulerState, TagCard, SentenceTag, deserialize_card, serialize_card, Sentence, LearnedSentence
 from .tags import get_tags_from_sentence
@@ -84,6 +85,10 @@ class SQLPolyFSRS:
 
             all_tags = set().union(*option_to_tags.values())
 
+            # TODO:
+            #  If all new tags already exist in the database, the user can't finish the current unit, since there is no
+            #  new tag. This could be prevented by changing `new` to True for every tag of the unit.
+
             existing_tags = set(
                 session.exec(
                     select(TagCard.tag)
@@ -153,7 +158,7 @@ class SQLPolyFSRS:
             return session.exec(
                 select(TagCard.tag)
                 .join(SentenceTag, SentenceTag.sentence_key == sentence.id)
-                .where(TagCard.tag == SentenceTag.tag)
+                .where(TagCard.tag == SentenceTag.tag, TagCard.user_id == self.user_id)
                 .order_by(TagCard.due.asc())
                 .limit(1)
             ).first()
@@ -174,29 +179,36 @@ class SQLPolyFSRS:
         self._save_scheduler()
 
     def get_next_best(self, options: Iterable[Sentence] | None = None, n: int = 1):
-        weakest_tags = (
-            select(TagCard.tag, TagCard.due)
-            .where(TagCard.user_id == self.user_id)
-            .order_by(TagCard.due.asc())
-            .subquery()
-        )
+        due_epoch = extract("epoch", TagCard.due)
+
+        min_due = func.min(due_epoch)
+        avg_due = func.avg(due_epoch)
+
+        average_weight = Decimal("0.25")
+
+        priority = min_due + average_weight * (avg_due - min_due)
 
         statement = (
             select(Sentence)
-            .join(SentenceTag, SentenceTag.sentence_key == Sentence.id)
+            .join(
+                SentenceTag,
+                SentenceTag.sentence_key == Sentence.id
+            )
             .join(
                 LearnedSentence,
                 (LearnedSentence.sentence_key == Sentence.id)
                 & (LearnedSentence.user_id == self.user_id)
             )
             .join(
-                weakest_tags,
-                weakest_tags.c.tag == SentenceTag.tag
+                TagCard,
+                (TagCard.tag == SentenceTag.tag)
+                & (TagCard.user_id == self.user_id)
             )
             .group_by(Sentence.id)
             .order_by(
-                func.min(weakest_tags.c.due).asc(),
-                func.count().desc()
+                priority.asc(),
+                func.count(func.distinct(SentenceTag.tag)).desc(),
+                Sentence.id.asc()
             )
             .limit(n)
         )
