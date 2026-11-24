@@ -9,6 +9,7 @@ from starlette.middleware.cors import CORSMiddleware
 from .admin import router as admin_router
 from .auth import router as login_router
 from .course import router as course_router
+from .liked_sentences import router as liked_sentences_router
 from .user import router as user_router
 from ..db import lifespan
 
@@ -18,6 +19,7 @@ app.include_router(admin_router)
 app.include_router(login_router)
 app.include_router(user_router)
 app.include_router(course_router)
+app.include_router(liked_sentences_router)
 
 
 class Health(BaseModel):

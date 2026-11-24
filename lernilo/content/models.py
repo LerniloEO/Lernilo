@@ -1,7 +1,7 @@
 import enum
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal, Any, Annotated
 
 from fsrs import Card
@@ -226,3 +226,10 @@ class DictionaryEntry(SQLModel, table=True):
     word: str = SQLField(primary_key=True)
     lang: str = SQLField(primary_key=True)
     translation: str = SQLField(primary_key=True)
+
+
+class LikedSentence(SQLModel, table=True):
+    user_id: uuid.UUID = SQLField(foreign_key="user.id", primary_key=True)
+    sentence_id: str = SQLField(foreign_key="sentence.id", primary_key=True)
+
+    date: datetime = SQLField(default_factory=lambda: datetime.now(timezone.utc))
