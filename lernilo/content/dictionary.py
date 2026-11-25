@@ -25,6 +25,7 @@ def _get_roots(parsed):
 
 
 def _get_matching_end_order(end):
+    default = ("",)  # Try words without an end first (e.g. min -> mi)
     default_o = ("o", "on", "oj")  # Do not use ojn since it is not used
     default_a = ("a", "aj")  # Do not use an and ajn since it is not used
     default_e = ("e", "en")
@@ -32,15 +33,15 @@ def _get_matching_end_order(end):
 
     match end:
         case "o" | "on" | "oj" | "ojn":
-            return *default_o, *default_i, *default_a, *default_e
+            return *default, *default_o, *default_i, *default_a, *default_e
         case "a" | "an" | "aj" | "ajn":
-            return *default_a, *default_e, *default_o, *default_i
+            return *default, *default_a, *default_e, *default_o, *default_i
         case "e" | "en":
-            return *default_e, *default_a, *default_i, *default_o
+            return *default, *default_e, *default_a, *default_i, *default_o
         case "i" | "as" | "os" | "is" | "us" | "u":
-            return *default_i, *default_o, *default_a, *default_e
+            return *default, *default_i, *default_o, *default_a, *default_e
         case _:
-            return *default_o, *default_i, *default_a, *default_e
+            return *default, *default_o, *default_i, *default_a, *default_e
 
 
 def _sort_candidates(candidates):
