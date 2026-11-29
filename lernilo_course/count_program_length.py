@@ -3,7 +3,7 @@ from pathlib import Path
 
 DEFAULT_SUFFIXES = {".py", ".md", ".js", ".toml"}
 
-GROUPS = ("lernilo", "lernilo_cli", "docs", "scripts")
+GROUPS = ("docs", "lernilo_course")
 
 
 def list_grouped_file_lengths(base_path: Path, valid_suffixes=None):

@@ -5,8 +5,8 @@ from itertools import count
 
 import pandas as pd
 
-from scripts.tag_order import calc_tag_order
-from scripts.unit_order_optimizer import select_best_tags
+from .tag_order import calc_tag_order
+from .unit_order_optimizer import select_best_tags
 
 NEW_TAGS_PER_UNIT = 10
 
