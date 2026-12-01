@@ -1,0 +1,151 @@
+name: Generate course
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Download Tatoeba sentences
+        run: |
+          set -euo pipefail
+          
+          TARGET="lernilo_course/resources/source"
+          
+          mkdir -p "$TARGET"
+          
+          curl --fail --location --retry 3 \
+            https://downloads.tatoeba.org/exports/sentences_detailed.tar.bz2 \
+            | tar -xjf - -C "$TARGET"
+          
+          curl --fail --location --retry 3 \
+            https://downloads.tatoeba.org/exports/links.tar.bz2 \
+            | tar -xjf - -C "$TARGET"
+          
+          test -f "$TARGET/sentences_detailed.csv"
+          test -f "$TARGET/links.csv"
+
+      - name: Download Reta Vortaro dictionary
+        shell: bash
+        run: |
+          set -euo pipefail
+          
+          TARGET="lernilo_course/resources/source"
+          mkdir -p "$TARGET"
+          
+          # Get latest release metadata
+          RELEASE_JSON=$(curl -fsSL \
+            https://api.github.com/repos/revuloj/revo-fonto/releases/latest)
+          
+          # Find the SQL database asset
+          ZIP_URL=$(jq -er '
+            [.assets[] | select(
+              .name | test("^revosql_[0-9]{4}-[0-9]{2}-[0-9]{2}\\.zip$")
+            )]
+            | if length == 1 then .[0].browser_download_url
+              else error("Expected exactly one SQL database ZIP")
+              end
+          ' <<< "$RELEASE_JSON")
+          
+          ZIP_FILE="$RUNNER_TEMP/revosql.zip"
+
+          curl --fail --location --retry 3 \
+            "$ZIP_URL" \
+            --output "$ZIP_FILE"
+      
+          unzip -q "$ZIP_FILE" -d "$TARGET"
+      
+          rm "$ZIP_FILE"
+          
+          test -f "$TARGET/revo.db"
+
+      - name: Generate course
+        run: uv run --locked main.py generate-course --output build/
+
+      - name: Download previous manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p build/previous
+
+          latest_tag=$(gh release list \
+            --repo "$GITHUB_REPOSITORY" \
+            --exclude-drafts \
+            --exclude-pre-releases \
+            --order desc \
+            --limit 1000 \
+            --json tagName \
+            --jq '[.[] | select(.tagName | startswith("course-"))][0].tagName // empty')
+
+          if [[ -n "$latest_tag" ]]; then
+            gh release download "$latest_tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "manifest.json" \
+              --dir build/previous
+          else
+            echo "No previous release found."
+          fi
+
+      - name: Generate version ID
+        id: version
+        run: |
+          echo "version_id=$(date -u +'%Y%m%d%H%M%S%6N')" >> "$GITHUB_OUTPUT"
+
+      - name: Run uploader
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION_ID: ${{ steps.version.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          args=(build/)
+
+          if [[ -f build/previous/manifest.json ]]; then
+            args+=(--last-manifest build/previous/manifest.json)
+          fi
+
+          args+=(--new-version-id "$VERSION_ID")
+
+          uv run --locked scripts/uploader.py "${args[@]}"
+
+      - name: Create release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_ID: ${{ steps.version.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -d '' assets < <(
+            find build -type f \
+              ! -path 'build/previous/manifest.json' \
+              -print0
+          )
+
+          gh release create "course-${VERSION_ID}" \
+            "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Course ${VERSION_ID}"
+            --notes-file .github/release-notes.md

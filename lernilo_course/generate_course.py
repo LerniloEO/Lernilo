@@ -171,7 +171,7 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
         tqdm.write(f"\nProcessing {translation_display_name} ({translation_name})...")
 
         # for lang, (translation_name, translation_display_name), translations in load_translations():
-        engine = create_engine(f"sqlite:///{build_options.output / f"course_{lang}.db"}")
+        engine = create_engine(f"sqlite:///{build_options.output / f"{lang}.db"}")
 
         SQLModel.metadata.create_all(engine)
 
