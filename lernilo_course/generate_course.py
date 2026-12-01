@@ -113,6 +113,8 @@ def create_deps(verbose=False, create_translations: bool = True):
     sentences = load_sentences()
 
     if create_translations:
+        TRANSLATION_BASE_PATH.mkdir(parents=True, exist_ok=True)
+
         i = 0
         for lang, translation in generate_translations(sentences, load_translation_links()):
             translation.to_csv(
