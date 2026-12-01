@@ -42,3 +42,8 @@ class DictionaryEntry(SQLModel, table=True):
     word: str = Field(primary_key=True)
     lang: str = Field(primary_key=True)
     translation: str = Field(primary_key=True)
+
+
+class Licence(SQLModel, table=True):
+    id: int = Field(primary_key=True)
+    text: str

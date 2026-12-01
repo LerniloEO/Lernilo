@@ -16,7 +16,7 @@ from .add_tags import apply_tags
 from .dictionary import get_dictionary_entries
 from .generate_translations import generate_translations
 from .models import SentenceTranslationLink, Unit as UnitDB, Sentence, \
-    SupportedLanguage, SentenceTag, DictionaryEntry
+    SupportedLanguage, SentenceTag, DictionaryEntry, Licence
 from .unit_order import UnitGenerator
 
 RESOURCE_BASE_PATH = Path(__file__).parent / "resources"
@@ -113,6 +113,7 @@ def create_deps(verbose=False, create_translations: bool = True):
     sentences = load_sentences()
 
     if create_translations:
+        i = 0
         for lang, translation in generate_translations(sentences, load_translation_links()):
             translation.to_csv(
                 (TRANSLATION_BASE_PATH / lang).with_suffix(".tsv"),
@@ -120,6 +121,8 @@ def create_deps(verbose=False, create_translations: bool = True):
                 index=False,
                 header=False
             )
+            i += 1
+        tqdm.write(f"Generated {i} translations.")
 
     return apply_tags(sentences[sentences["lang"] == "epo"], print_stats=verbose).drop(columns=["lang"])
 
@@ -141,6 +144,13 @@ def generate_dict(session: Session, langs: set[str]):
     if rows:
         session.exec(insert(DictionaryEntry), params=rows)
         session.commit()
+
+
+def add_licences(session: Session):
+    for i, licence_file in enumerate(SOURCE_PATH.glob("*.licence")):
+        session.add(Licence(id=i, text=licence_file.read_text("utf-8")))
+
+    session.commit()
 
 
 @dataclass(frozen=True)
@@ -174,6 +184,8 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
         SQLModel.metadata.create_all(engine)
 
         with Session(engine) as session:
+            add_licences(session)
+
             # 1. Build dictionary
             if build_options.dictionary:
                 with status("Generating dictionary..."):
