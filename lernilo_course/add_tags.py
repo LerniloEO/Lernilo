@@ -1,7 +1,7 @@
 from functools import partial
 from pathlib import Path
 
-from disvortilo import _ESPERANTO_SPLIT_WORDS
+from disvortilo import WordPart, Disvortilo, split_sentence, rank
 
 _TAGGED_SENTENCE_PATH = Path(__file__).parent / "resources/sentences_tagged.csv"
 
@@ -10,7 +10,8 @@ def apply_tags(sentences, print_stats=False):
     sentences["tags"] = (
         sentences["sentence"]
         .str.lower()
-        .str.findall(_ESPERANTO_SPLIT_WORDS)
+        .apply(split_sentence)
+        # .str.findall(_ESPERANTO_SPLIT_WORDS)
         .apply(partial(get_tags_from_words, raise_error=False, fallback="error"))
     )
 
@@ -26,8 +27,6 @@ def apply_tags(sentences, print_stats=False):
 
     return sentences
 
-
-from disvortilo import WordPart, Disvortilo, split_sentence, rank
 
 _MORPHEME_TO_TAG = {
     WordPart.PREFIX: "prefix:",
