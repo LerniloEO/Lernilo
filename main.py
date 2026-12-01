@@ -16,6 +16,7 @@ def generate_course(
                                              help="Disable sentences tag generation"),
         disable_dictionary: bool = Option(False, "-d", "--no-dictionary", help="Disable dictionary generation"),
         disable_course: bool = Option(False, "-c", "--no-course", help="Disable course generation"),
+        disable_translations: bool = Option(False, "-T", "--no-translations", help="Disable translation generation"),
         output_path: Path = Option(Path.cwd(), "-o", "--output", help="The output path")
 ):
     generate_course_main(
@@ -25,6 +26,7 @@ def generate_course(
             not disable_sentence_tags,
             not disable_dictionary,
             not disable_course,
+            not disable_translations,
             output_path
         )
     )

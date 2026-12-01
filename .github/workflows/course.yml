@@ -147,5 +147,5 @@ jobs:
             "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Course ${VERSION_ID}"
+            --title "Course ${VERSION_ID}" \
             --notes-file .github/release-notes.md

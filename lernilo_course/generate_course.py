@@ -128,7 +128,6 @@ def generate_dict(session: Session, langs: set[str]):
     rows = []
     seem = set()
     for word, lang, translation in get_dictionary_entries():
-        # for word, lang, translation in tqdm(set(get_dictionary_entries()), desc="Adding dictionary items..."):
         lang = get_language_code(lang)
         if lang in langs:
             unique_row = (word, lang, translation)
@@ -150,6 +149,7 @@ class BuildOptions:
     sentence_tags: bool = True
     dictionary: bool = True
     course_generation: bool = True
+    translations: bool = True
 
     output: Path = DEFAULT_OUTPUT_PATH
 
@@ -160,17 +160,15 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
     start_time = time.perf_counter()
 
     with status("Creating build dependencies..."):
-        tagged_sentences = create_deps(create_translations=False)  # TODO: why is create_translation = False?
+        tagged_sentences = create_deps(create_translations=build_options.translations)
 
     for lang, (translation_name, translation_display_name), translations in tqdm(
             load_translations(),
             total=get_num_translations(),
             desc="Generating...",
-            # position=1
     ):
         tqdm.write(f"\nProcessing {translation_display_name} ({translation_name})...")
 
-        # for lang, (translation_name, translation_display_name), translations in load_translations():
         engine = create_engine(f"sqlite:///{build_options.output / f"{lang}.db"}")
 
         SQLModel.metadata.create_all(engine)
@@ -204,11 +202,6 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
             # 2. Add Esperanto sentences
             with status("Adding sentences..."):
                 for row in used_esperanto_sentences.itertuples():
-                    # for row in tqdm(
-                    #         used_esperanto_sentences.itertuples(),
-                    #         total=len(used_esperanto_sentences),
-                    #         desc="Adding sentences"
-                    # ):
                     id_ = row.sentence_id
                     sentences.append(
                         Sentence(id=id_, content=row.sentence, author=row.author)
@@ -228,11 +221,6 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
                     # tag_batches_has_rest = len(sentence_ids) % tag_batches != 0
                     batch_size = max(1, math.ceil(len(sentence_ids) / 10))
                     for batch in batched(sentence_tags.items(), batch_size):
-                        # for batch in tqdm(
-                        #         batched(sentence_tags.items(), batch_size),
-                        #         total=tag_batches + tag_batches_has_rest,
-                        #         desc="Adding SentenceTags..."
-                        # ):
                         rows = [
                             {"sentence_key": key, "tag": tag}
                             for key, tags in batch
@@ -286,9 +274,6 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
 
                 with status("Adding translations..."):
                     for row in translations.itertuples():
-                        # for row in tqdm(
-                        #         translations.itertuples(), total=len(translations), desc=f"Adding translations...", position=0
-                        # ):
                         if row.translation_id not in seen_translation_ids:
                             translation_rows.append(
                                 Sentence(
@@ -309,7 +294,6 @@ def main(verbose: bool = False, build_options: BuildOptions = BuildOptions()):
 
                 session.add_all(translation_rows)
                 session.commit()
-                # session.add_all(translation_links)
                 session.exec(insert(SentenceTranslationLink), params=translation_links)
                 session.commit()
 
