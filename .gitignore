@@ -44,3 +44,7 @@ Thumbs.db
 
 # Project specific
 site/
+lernilo_course/resources/source/*.csv
+lernilo_course/resources/source/revo.db
+lernilo_course/resources/translations/
+lernilo_course/resources/output/

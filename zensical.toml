@@ -1,8 +1,8 @@
 [project]
 site_name = "Lernilo"
-site_description = "TODO: Add site description"
+site_description = "The next-generation app for learning Esperanto"
 site_author = "Franz"
-copyright = "Copyright &copy; 2025 Franz"
+copyright = "Copyright &copy; 2025-2026 scaui0"
 dev_addr = "0.0.0.0:3000"
 
 extra_javascript = [
