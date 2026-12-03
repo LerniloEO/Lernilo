@@ -45,4 +45,5 @@ def generate_translations(sentences_detailed: pd.DataFrame, links):
     )
 
     for lang in result["lang"].unique():
-        yield lang, result[result["lang"] == lang].drop(columns=["lang"])
+        if lang != "epo":
+            yield lang, result[result["lang"] == lang].drop(columns=["lang"])
