@@ -16,7 +16,7 @@ class ManifestLanguage(BaseModel):
     name: str
     asset_name: str
     version: str
-    size: int = 0
+    size: int = Field(0)
     sha256: str
 
 
