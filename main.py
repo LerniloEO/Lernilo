@@ -17,7 +17,7 @@ def generate_course(
         disable_dictionary: bool = Option(False, "-d", "--no-dictionary", help="Disable dictionary generation"),
         disable_course: bool = Option(False, "-c", "--no-course", help="Disable course generation"),
         disable_translations: bool = Option(False, "-T", "--no-translations", help="Disable translation generation"),
-        output_path: Path = Option(Path.cwd(), "-o", "--output", help="The output path")
+        output_path: Path = Option(Path.cwd() / "build", "-o", "--output", help="The output path")
 ):
     generate_course_main(
         verbose=verbose,
