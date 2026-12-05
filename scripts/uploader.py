@@ -3,10 +3,12 @@ from datetime import datetime
 from pathlib import Path
 
 from langcodes import Language
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typer import Typer
 
 typer = Typer(name="Uploader", help="Uploads the generated course")
+
+CURRENT_MANIFEST_VERSION = 2
 
 
 class ManifestLanguage(BaseModel):
@@ -14,11 +16,12 @@ class ManifestLanguage(BaseModel):
     name: str
     asset_name: str
     version: str
+    size: int
     sha256: str
 
 
 class Manifest(BaseModel):
-    version: int
+    version: int = Field(CURRENT_MANIFEST_VERSION)
     languages: list[ManifestLanguage]
 
 
@@ -41,13 +44,13 @@ def get_lang_name(lang: str):
 def generate_new_manifest(old_manifest: Manifest | None, new_version_id: str, course_path: Path) -> Manifest:
     if old_manifest is None:
         return Manifest(
-            version=1,
             languages=[
                 ManifestLanguage(
                     id=lang,
                     name=get_lang_name(lang),
                     asset_name=f"{lang}.db",
                     version=new_version_id,
+                    size=path.stat().st_size,
                     sha256=get_sha_256(path)
                 )
                 for lang, path in get_course_languages(course_path)
@@ -62,7 +65,8 @@ def generate_new_manifest(old_manifest: Manifest | None, new_version_id: str, co
         sha256 = get_sha_256(path)
 
         old_lang = old_languages.get(lang, None)
-        if old_lang is not None and old_lang.sha256 == sha256:  # Unchanged
+        if old_lang is not None and old_lang.sha256 == sha256 and old_manifest.version == CURRENT_MANIFEST_VERSION:
+            # Unchanged
             languages.append(old_lang)
 
         else:
@@ -71,11 +75,11 @@ def generate_new_manifest(old_manifest: Manifest | None, new_version_id: str, co
                 name=get_lang_name(lang),
                 asset_name=f"{lang}.db",
                 version=new_version_id,
+                size=path.stat().st_size,
                 sha256=sha256
             ))
 
     return Manifest(
-        version=1,
         languages=languages
     )
 
