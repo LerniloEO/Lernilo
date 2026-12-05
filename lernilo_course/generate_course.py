@@ -133,7 +133,11 @@ def generate_dict(session: Session, langs: set[str]):
     rows = []
     seem = set()
     for word, lang, translation in get_dictionary_entries():
-        lang = get_language_code(lang)
+        try:
+            lang = get_language_code(lang)
+        except LookupError:
+            continue
+
         if lang in langs:
             unique_row = (word, lang, translation)
 
