@@ -47,3 +47,4 @@ class DictionaryEntry(SQLModel, table=True):
 class Licence(SQLModel, table=True):
     id: int = Field(primary_key=True)
     text: str
+    use: str

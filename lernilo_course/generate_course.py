@@ -154,7 +154,7 @@ def generate_dict(session: Session, langs: set[str]):
 
 def add_licences(session: Session):
     for i, licence_file in enumerate(SOURCE_PATH.glob("*.licence")):
-        session.add(Licence(id=i, text=licence_file.read_text("utf-8")))
+        session.add(Licence(id=i, text=licence_file.read_text("utf-8"), use=licence_file.stem))
 
     session.commit()
 
