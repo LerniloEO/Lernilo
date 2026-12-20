@@ -57,14 +57,14 @@ wheels = [
 
 [[package]]
 name = "disvortilo"
-version = "0.9.1.post1"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "regex" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/74/51/99cd67d818cec0407329d0c4ec1f010ca3111e3c54eb75e49794f24cbf15/disvortilo-0.9.1.post1.tar.gz", hash = "sha256:808f23a11eb97328a52a859b1accc531ca3f1960a91f74283c540fb0f2b57a2f", size = 12802, upload-time = "2026-11-01T13:14:18.528Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/29/24/a09012027abfcf9c6038e1b720684db6a58355946586e652f116eacda842/disvortilo-0.11.0.tar.gz", hash = "sha256:1bfe1fb0941bbed073b1c47efa15535ada1733456c899a06fed0783ecc3dedfd", size = 26122, upload-time = "2026-12-19T14:12:39.996Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a7/0e/efc6df7b26957ae8563e11ab66ecdd8689311b508a161a3c75676ed4a36a/disvortilo-0.9.1.post1-py3-none-any.whl", hash = "sha256:bbb28623e2bbfedf1fcb545aef3f57cb7db8ea75d4763a62fead674d5ee8f47d", size = 12494, upload-time = "2026-11-01T13:14:17.42Z" },
+    { url = "https://files.pythonhosted.org/packages/26/8e/990998cbef74068247130cb64d495ee54d3c60e73e6ea7fa4c71b0cc94ea/disvortilo-0.11.0-py3-none-any.whl", hash = "sha256:30f0375244e73201c2373f29e4403210046442c0b85e2d26312cbb5478bc9a70", size = 25319, upload-time = "2026-12-19T14:12:38.935Z" },
 ]
 
 [[package]]
@@ -138,7 +138,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "disvortilo", specifier = ">=0.9.0" },
+    { name = "disvortilo", specifier = ">=0.11.0" },
     { name = "langcodes", extras = ["data"], specifier = ">=3.5.1" },
     { name = "ortools", specifier = ">=9.15.6755" },
     { name = "pandas", specifier = ">=2.3.3" },
