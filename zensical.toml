@@ -1,9 +1,12 @@
 [project]
 site_name = "Lernilo"
+site_url = "https://lernilo.scaui.dev/"
 site_description = "The next-generation app for learning Esperanto"
 site_author = "Franz"
 copyright = "Copyright &copy; 2025-2026 scaui0"
 dev_addr = "0.0.0.0:3000"
+repo_url = "https://github.com/LerniloEO/Lernilo"
+repo_name = "Lernilo"
 
 extra_javascript = [
     "javascripts/mathjax.js",
